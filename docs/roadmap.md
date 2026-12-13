@@ -1,0 +1,62 @@
+# Implementation roadmap
+
+## Phase 2A checkpoint · 13 December 2026
+
+Phases 0 through 2A are implemented. Phase 2B has not started.
+The last validation run passed 62 tests, Ruff lint and formatting, strict
+mypy, lock consistency and dependency compatibility. A Docker recovery test
+initially timed out under memory pressure. It passed after Qwen3 was unloaded
+with the original timeout unchanged. These results predate the documentation checkpoint.
+
+The [Django and pytest evaluation](repository-intelligence.md) covered 2,973
+eligible Python files and 42,256 definitions. The unchanged refresh reparsed zero files.
+The index ranked the correct location first for 200/200 unique-name queries,
+compared with 170/200 for literal search. Across six paired local tasks, Qwen3
+completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
+48,406 tokens versus 81,243, a 40.4% reduction including failures.
+
+### Remaining limitations
+
+- CallInfo, URLResolver and QueryDict exhausted the ten-decision budget after
+  repeated reads. Correct retrieval alone does not guarantee a complete answer.
+- The sample measures read-only navigation. Large-repository edits, ambiguous
+  names and broader coding success targets remain unverified.
+- Indexing covers filtered Python files. References are identifier matches,
+  imports are static, and refresh still scans and hashes eligible files.
+- Docker grading supports small, dependency-free unittest fixtures. The local
+  checkpoint database can contain source excerpts and test output in plaintext.
+
+### Recommended next steps
+
+1. Review the [failed traces](retrieval-trials.jsonl) and design a regression
+   test for repeated reads after the required citation is already available.
+2. Improve completion decisions while preserving citation checks and budgets.
+   Review Docker timeout behavior with the model resident.
+3. After approval for live evaluation, repeat the paired tasks and compare
+   exact completions, total tokens and unsupported citations. Decide whether
+   the remaining failures justify starting Phase 2B.
+
+## Phases
+
+| Phase | Deliverable and exit evidence |
+| --- | --- |
+| 0 | Installable CLI, locked checks and a verified restricted Linux probe. |
+| 1A | One read-only CLI loop with typed decisions, directory listing, bounded reads and search. Show different tool paths on two fixture variants and cite actual files. Reject invalid decisions and enforce step limits. |
+| 1B | Apply patches to disposable snapshots. Run unittest in Docker and demonstrate a failed check causing a revised patch and passing rerun. No original checkout changes. |
+| 1C | Persist checkpoints, reconcile interrupted writes, bind approvals to actions, harden policies and run independent evaluations. |
+| 2A | Tree-sitter parsing, symbol and import indexing, incremental refresh and structured search. |
+| 2B | Proposed hybrid retrieval and scoped memory. Scope and start require approval. |
+| 3 | FastAPI, PostgreSQL, Redis and a Next.js dashboard with streamed events and approval controls. |
+| 4 | GitHub App issue intake and approved PR publication with CI evidence. |
+| 5 | Compare coordinated specialists with the single agent. Consider LangGraph only for measured orchestration needs. |
+| 6 | Harden isolation, authentication, observability, recovery and deployment. |
+
+## Evaluation protocol
+
+Use deterministic scripted providers for validation, policy denial, interruption, retry and budget tests. These results never count toward live autonomy scores. Phase 0 smoke tests exercise only the installed CLI.
+
+For live comparisons hold the task, base commit, initial context, model version, sampling settings and aggregate cost/time ceilings constant. Compare one response with no tools, tools without post-test revision, a self-correcting loop and eventually coordinated agents. Give each arm the same initial source packet and grade its final patch identically. Use inspection accuracy for 1A and patch success from 1B. Record missing arms as unavailable.
+
+Run each task from a clean snapshot. Keep hidden tests and expected answers in a separate evaluator outside all agent mounts and search paths. Admit only validated patch paths into a fresh isolated grading environment. Verify grader integrity and expose only the verdict to the benchmark recorder. Never return hidden tests to the agent.
+
+Report first-attempt results separately from repeated trials. Record task revision, model, steps, interventions, token cost, elapsed time, regressions and recovery. Target at least 15/20 tasks and 4/6 designated recovery tasks, zero false completions, unauthorized actions or source mutations, all interruption and security cases passing and at least 85% core runtime unit coverage in 1C.

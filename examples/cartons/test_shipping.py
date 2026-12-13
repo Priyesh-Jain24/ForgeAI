@@ -1,0 +1,14 @@
+import unittest
+
+from shipping import cartons
+
+
+class ShippingTests(unittest.TestCase):
+    def test_case_0(self) -> None:
+        self.assertEqual(cartons(0, 4), 0)
+
+    def test_case_1(self) -> None:
+        self.assertEqual(cartons(8, 4), 2)
+
+    def test_case_2(self) -> None:
+        self.assertEqual(cartons(9, 4), 3)

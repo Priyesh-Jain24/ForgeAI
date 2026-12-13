@@ -1,0 +1,19 @@
+trial,model,task,outcome,reason,seconds,input_tokens,output_tokens,tokens,requests,valid,tools,applied,patch_misses,test_exits,model_mib,vram_mib,runner_peak_mib,samples,run_id
+1,qwen2.5:3b,shipping,blocked,Repeated or stalled actions,26.203,8277,606,8883,10,10,10,1,5,1 1,2063.3,2063.3,701.6,50,52a6c3cb9be74e69bb5b0d7184c80702
+1,qwen2.5:3b,cartons,verified,Public tests and independent checks passed,7.672,6208,186,6394,8,7,7,1,0,1 0,2063.3,2063.3,137.7,14,5d00d4bf119c45c1a2b46e9bfcb06b6d
+1,qwen2.5:3b,tracking,verified,Public tests and independent checks passed,10.234,8348,300,8648,9,8,8,1,1,1 0,2063.3,2063.3,158.4,19,7faa640e6aa54496a5bfaff665add224
+1,qwen3:4b,shipping,verified,Public tests and independent checks passed,24.391,3275,153,3428,5,4,4,1,0,1 0,3371.2,2236.0,1809.4,47,1ad33d5f4a5f4e3eb02f518ab3794d6c
+1,qwen3:4b,cartons,verified,Public tests and independent checks passed,13.047,3296,168,3464,5,4,4,1,0,1 0,3371.2,2236.0,1515.8,26,2ccd7949dd154367a0d84dc4a0664277
+1,qwen3:4b,tracking,verified,Public tests and independent checks passed,18.359,3854,252,4106,5,4,4,1,0,1 0,3371.2,2236.0,1635.3,35,30bce9cfa6404cc5a22d123f5fc9bce9
+2,qwen3:4b,cartons,verified,Public tests and independent checks passed,12.687,3296,168,3464,5,4,4,1,0,1 0,3371.2,2236.0,1176.5,25,3664e2e338484ab3b57c359c0b8408e7
+2,qwen3:4b,tracking,verified,Public tests and independent checks passed,17.312,3854,252,4106,5,4,4,1,0,1 0,3371.2,2236.0,1070.8,34,f211f1e051864dbba23b7a8d81520e17
+2,qwen3:4b,shipping,verified,Public tests and independent checks passed,11.844,3275,153,3428,5,4,4,1,0,1 0,3371.2,2236.0,1058.4,23,e9511307780f4f4b9de8895027599acb
+2,qwen2.5:3b,cartons,verified,Public tests and independent checks passed,7.938,6208,186,6394,8,7,7,1,0,1 0,2063.3,2063.3,706.9,16,2798235566d14db48c79452786035b4e
+2,qwen2.5:3b,tracking,verified,Public tests and independent checks passed,10.5,8348,300,8648,9,8,8,1,1,1 0,2063.3,2063.3,747.0,20,3b0cc70a2fd348adaf40d1e350888e64
+2,qwen2.5:3b,shipping,blocked,Repeated or stalled actions,12.5,6230,435,6665,8,8,8,1,3,1 1,2063.3,2063.3,795.3,25,31435ff904604a139c8ad78059ecf4e3
+3,qwen2.5:3b,tracking,verified,Public tests and independent checks passed,10.265,8348,300,8648,9,8,8,1,1,1 0,2063.3,2063.3,785.2,20,f6341d1de47945c286bdff576944e33f
+3,qwen2.5:3b,shipping,blocked,Repeated or stalled actions,12.594,6230,435,6665,8,8,8,1,3,1 1,2063.3,2063.3,795.3,24,477638455af649b0a03640e7f196d166
+3,qwen2.5:3b,cartons,verified,Public tests and independent checks passed,7.391,6208,186,6394,8,7,7,1,0,1 0,2063.3,2063.3,693.0,15,6a45a719eb804de1941d8b42699e1f24
+3,qwen3:4b,tracking,verified,Public tests and independent checks passed,19.438,4959,272,5231,6,5,5,1,0,1 0,3371.2,2236.0,1455.0,38,ce3e25339a5d4fa5845b7cf59db0e089
+3,qwen3:4b,shipping,verified,Public tests and independent checks passed,12.5,3275,153,3428,5,4,4,1,0,1 0,3371.2,2236.0,1604.6,24,20854a69cc264736876591aeca3d3008
+3,qwen3:4b,cartons,verified,Public tests and independent checks passed,12.719,3296,168,3464,5,4,4,1,0,1 0,3371.2,2236.0,1651.5,25,f3ec1926f0c7493c8e4bed7ead46209b
