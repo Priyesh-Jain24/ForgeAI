@@ -1,8 +1,17 @@
 # Implementation roadmap
 
+## Phase 2B · 14 December 2026
+
+Phase 2B is complete. See the [paired benchmark](hybrid.md),
+[cloud comparison](groq-comparison.md), [refinement](retrieval-refinement.md)
+and [final validation](final-validation.md). Recall@5 reached 24/24 on the
+held-out queries. Local selection under shuffle remained weaker than taking
+the first ranked hit. Keep hybrid opt-in and Qwen3 4B as default.
+All 85 tests and quality checks passed at handoff.
+
 ## Phase 2A checkpoint · 13 December 2026
 
-Phases 0 through 2A are implemented. Phase 2B has not started.
+Phases 0 through 2A were implemented at this checkpoint.
 The last validation run passed 62 tests, Ruff lint and formatting, strict
 mypy, lock consistency and dependency compatibility. A Docker recovery test
 initially timed out under memory pressure. It passed after Qwen3 was unloaded
@@ -26,7 +35,7 @@ completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
 - Docker grading supports small, dependency-free unittest fixtures. The local
   checkpoint database can contain source excerpts and test output in plaintext.
 
-### Recommended next steps
+### Original Phase 2A recommendations (historical)
 
 1. Review the [failed traces](retrieval-trials.jsonl) and design a regression
    test for repeated reads after the required citation is already available.
@@ -45,7 +54,7 @@ completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
 | 1B | Apply patches to disposable snapshots. Run unittest in Docker and demonstrate a failed check causing a revised patch and passing rerun. No original checkout changes. |
 | 1C | Persist checkpoints, reconcile interrupted writes, bind approvals to actions, harden policies and run independent evaluations. |
 | 2A | Tree-sitter parsing, symbol and import indexing, incremental refresh and structured search. |
-| 2B | Proposed hybrid retrieval and scoped memory. Scope and start require approval. |
+| 2B | Implemented local semantic and hybrid retrieval for Python inspection. |
 | 3 | FastAPI, PostgreSQL, Redis and a Next.js dashboard with streamed events and approval controls. |
 | 4 | GitHub App issue intake and approved PR publication with CI evidence. |
 | 5 | Compare coordinated specialists with the single agent. Consider LangGraph only for measured orchestration needs. |

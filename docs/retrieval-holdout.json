@@ -1,0 +1,128 @@
+{
+  "flask": [
+    [
+      "Return an HTTP redirect response for a destination URL",
+      "flask/helpers.py",
+      "redirect"
+    ],
+    [
+      "Load environment variables from dotenv files for the command line",
+      "flask/cli.py",
+      "load_dotenv"
+    ],
+    [
+      "Locate a package's root directory from its import name",
+      "flask/helpers.py",
+      "get_root_path"
+    ],
+    [
+      "Record messages flashed during a request for display on the next request",
+      "flask/helpers.py",
+      "flash"
+    ],
+    [
+      "Decide if the current thread has an active request context",
+      "flask/ctx.py",
+      "has_request_context"
+    ],
+    [
+      "Register a custom filter for the template engine",
+      "flask/sansio/app.py",
+      "add_template_filter"
+    ],
+    [
+      "Make a shell context for interactive use",
+      "flask/app.py",
+      "make_shell_context"
+    ],
+    [
+      "Serve a file safely from a given directory",
+      "flask/helpers.py",
+      "send_from_directory"
+    ]
+  ],
+  "requests": [
+    [
+      "Remove authentication and fragment components from a URL",
+      "requests/utils.py",
+      "urldefragauth"
+    ],
+    [
+      "Extract the character encoding from HTTP headers",
+      "requests/utils.py",
+      "get_encoding_from_headers"
+    ],
+    [
+      "Construct a multipart form body for uploading files",
+      "requests/models.py",
+      "_encode_files"
+    ],
+    [
+      "Move a prepared request body back to its original stream position",
+      "requests/utils.py",
+      "rewind_body"
+    ],
+    [
+      "Send a partial update to a resource using the PATCH verb",
+      "requests/api.py",
+      "patch"
+    ],
+    [
+      "Convert a cookie jar to a plain dictionary",
+      "requests/utils.py",
+      "dict_from_cookiejar"
+    ],
+    [
+      "Parse a response Link header into a list of links",
+      "requests/utils.py",
+      "parse_header_links"
+    ],
+    [
+      "Decode the server response as JSON",
+      "requests/models.py",
+      "json"
+    ]
+  ],
+  "django": [
+    [
+      "Strip HTML tags from a string",
+      "html.py",
+      "strip_tags"
+    ],
+    [
+      "Turn a string into a lowercase hyphenated slug",
+      "text.py",
+      "slugify"
+    ],
+    [
+      "Translate an ISO date string to a date object",
+      "dateparse.py",
+      "parse_date"
+    ],
+    [
+      "Make a naive datetime aware of a time zone",
+      "timezone.py",
+      "make_aware"
+    ],
+    [
+      "Generate a safe filename by removing unwanted characters",
+      "text.py",
+      "get_valid_filename"
+    ],
+    [
+      "Construct a filesystem path that stays within the base directory",
+      "_os.py",
+      "safe_join"
+    ],
+    [
+      "Format a timestamp for the HTTP Date header",
+      "http.py",
+      "http_date"
+    ],
+    [
+      "Import an attribute using a dotted module path",
+      "module_loading.py",
+      "import_string"
+    ]
+  ]
+}

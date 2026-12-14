@@ -163,6 +163,11 @@ def run(
     failures = state.get("failures", 0) + int(state.pop("testing", False))
     passed = state.get("passed", -1)
     repeats: Counter[str] = Counter(state.get("repeats", {}))
+    interrupted = state.pop("test_key", None)
+    if interrupted:
+        repeats.pop(interrupted, None)
+    exploration = state.get("exploration", 0)
+    since_edit = state.get("since_edit", 0)
     attempts = state.get("attempts", 0)
     pending = state.get("pending")
     index: Index | None = None
@@ -170,6 +175,8 @@ def run(
     def save(event: str, status: str = "running", **data: object) -> None:
         if journal:
             state.update(
+                exploration=exploration,
+                since_edit=since_edit,
                 revision=revision,
                 idle=idle,
                 failures=failures,
@@ -248,12 +255,51 @@ def run(
                     return finish("blocked", "Repeated invalid requests")
                 continue
             pending = None
-            key = digest([ws.diff(), tool.model_dump()])
+            normalized = tool.model_dump()
+            if isinstance(tool, Search) or (
+                isinstance(tool, Lookup) and tool.action == "find_symbol"
+            ):
+                normalized["query"] = tool.query.casefold()
+            key = digest([ws.diff(), normalized])
             repeats[key] += 1
             idle += 1
-            if repeats[key] >= 3 or idle > 10:
-                return finish("blocked", "Repeated or stalled actions")
             action = tool.action
+            exploring = isinstance(tool, (Read, Search, ListFiles, Lookup)) or action in (
+                "git_diff",
+                "git_status",
+            )
+            exhausted = exploring and (exploration >= 12 or since_edit >= 6)
+            if repeats[key] > 1 or exhausted:
+                if passed == revision and ws.status() and mode == "correcting":
+                    action = "complete"
+                    tool = Request(action="complete")
+                else:
+                    history.append(
+                        {
+                            "error": "Exploration limit"
+                            if exhausted
+                            else "Duplicate suppressed",
+                            "recovery": "Use existing evidence or change strategy.",
+                            "revision": revision,
+                        }
+                    )
+                    save("recovery", action=action, duplicate=repeats[key] > 1)
+                    if (
+                        repeats[key] >= 3
+                        or idle >= 10
+                        or all("error" in e for e in history[-2:])
+                        and len(history) >= 2
+                    ):
+                        return finish(
+                            "budget-exceeded" if exhausted else "blocked",
+                            "No progress after recovery",
+                        )
+                    continue
+            if idle > 10:
+                return finish("blocked", "No progress before edit")
+            if exploring:
+                exploration += 1
+                since_edit += 1
             if mode == "single" and not revision and not isinstance(tool, Patch):
                 return finish("failed", "Expected a single patch")
             result: object
@@ -285,9 +331,15 @@ def run(
                     if str(exc) != "Expected one distinct matching span":
                         raise
                     history.append(
-                        {"action": action, "result": "No unique match. Read current source."}
+                        {
+                            "action": action,
+                            "result": "No unique match. Use current source.",
+                            "current": ws.files.get(tool.path, "")[:1600],
+                        }
                     )
                     save("patch_mismatch")
+                    if len(history) > 1 and "recovery" in history[-2]:
+                        return finish("blocked", "Patch mismatch after recovery")
                     continue
                 if review or isinstance(tool, Create):
                     fingerprint = digest(
@@ -322,6 +374,7 @@ def run(
                             proposal,
                         )
                 revision += 1
+                since_edit = 0
                 index = None
                 idle = 0
                 result = ws.status()
@@ -331,9 +384,14 @@ def run(
                 result = ws.diff()[:8192]
             elif action == "run_tests":
                 passed = -1
+                state["test_key"] = key
                 state["testing"] = True
                 save("test_started")
+                from .resources import before_docker
+
+                before_docker()
                 test = execute(ws.files.copy(), remaining())
+                state.pop("test_key")
                 state["testing"] = False
                 result = asdict(test)
                 passed = revision if test.code == 0 else -1
@@ -345,6 +403,9 @@ def run(
                 else:
                     candidate = {p: s for p, s in ws.files.items() if not protected(p)}
                     save("verification_started")
+                    from .resources import before_docker
+
+                    before_docker()
                     check = execute(candidate, remaining(), grading.inputs)
                     valid = False
                     if check.code == 0 and grading.expected and len(check.stdout) < 8192:

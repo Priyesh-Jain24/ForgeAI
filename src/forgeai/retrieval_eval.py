@@ -27,7 +27,7 @@ def definitions(files: dict[str, str], *, classes: bool = False) -> dict[str, tu
             tree = ast.parse(source)
         except (SyntaxError, ValueError, RecursionError):
             continue
-        for node in ast.walk(tree):
+        for node in tree.body if classes else ast.walk(tree):
             if classes and not isinstance(node, ast.ClassDef):
                 continue
             if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
@@ -66,7 +66,13 @@ def retrieval(idx: Index, truth: dict[str, tuple[str, int]]) -> dict[str, Any]:
     return {"stats": idx.stats(), "ranks": rows}
 
 
-def evaluate(output: Path) -> None:
+NEW_CASES = {
+    "pytest": ["MarkGenerator", "TerminalReporter", "ExceptionInfo"],
+    "django": ["BaseHandler", "StreamingHttpResponse", "ModelForm"],
+}
+
+
+def evaluate(output: Path, *, include_new: bool = False) -> None:
     if os.getenv("FORGEAI_LIVE_ENABLED") != "1":
         raise ValueError("Local approval required")
     prior = (
@@ -84,14 +90,16 @@ def evaluate(output: Path) -> None:
                 metrics = retrieval(idx, definitions(idx.files))
                 print(json.dumps({"repo": repo, **metrics}), file=out, flush=True)
             print(repo, idx.stats(), flush=True)
-            for i, name in enumerate(names):
+            for i, name in enumerate(names + (NEW_CASES[repo] if include_new else [])):
                 path, line = truth[name]
                 expected = files[path][line - 1].strip()
+                qualifier = "top-level " if name == "ModelForm" else ""
                 task = (
-                    f"Locate the class definition of {name}. Return the exact class "
+                    f"Locate the {qualifier}class definition of {name}. Return the exact class "
                     "declaration line as answer, including its colon, and cite path and line."
                 )
-                for mode in ("lexical", "indexed") if i % 2 == 0 else ("indexed", "lexical"):
+                modes = ("lexical", "indexed") if i % 2 == 0 else ("indexed", "lexical")
+                for mode in modes if name in names else ("indexed",):
                     if (repo, name, mode) in completed:
                         continue
                     agent = Live(
@@ -121,6 +129,7 @@ def evaluate(output: Path) -> None:
                         ok, answer = False, "Provider error"
                     passed = ok and answer == f"{expected} [{path}:{line}]"
                     row = {
+                        "new": name not in names,
                         "repo": repo,
                         "name": name,
                         "mode": mode,

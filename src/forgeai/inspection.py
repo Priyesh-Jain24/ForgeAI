@@ -128,7 +128,11 @@ def inspect_tree(
 ) -> tuple[bool, str]:
     history: list[dict[str, object]] = []
     seen: set[tuple[str, int]] = set()
-    for _ in range(steps):
+    used: set[str] = set()
+    explored = stalls = 0
+    for _ in range(min(steps, 10)):
+        if stalls >= (3 if compact else 4):
+            return False, "Stalled after recovery attempts."
         raw = decide(json.dumps(history))
         try:
             if len(raw) > 4096:
@@ -136,7 +140,28 @@ def inspect_tree(
             decision = DECISION.validate_json(raw)
         except (ValidationError, ValueError):
             history.append({"error": "Invalid decision. Follow the schema."})
+            stalls += 1
             continue
+        if not isinstance(decision, (Complete, Blocked)):
+            key = decision.model_dump_json()
+            if isinstance(decision, Search) or (
+                isinstance(decision, Lookup) and decision.action == "find_symbol"
+            ):
+                key = decision.action + ":" + decision.query.casefold()
+            if key in used or explored >= 8:
+                history.append(
+                    {
+                        "error": (
+                            "Duplicate or exploration limit. Use existing evidence "
+                            "or change strategy."
+                        )
+                    }
+                )
+                stalls += 1
+                continue
+            used.add(key)
+            explored += 1
+        previous = len(seen)
         result: object
         if isinstance(decision, Lookup):
             if compact and index is None:
@@ -173,5 +198,13 @@ def inspect_tree(
             return True, f"{decision.answer} [{decision.path}:{decision.line}]"
         else:
             result = "Cite a nonempty line returned by read_file."
+        if (
+            not result
+            or isinstance(result, str)
+            or (isinstance(decision, Read) and len(seen) == previous)
+        ):
+            stalls += 1
+        else:
+            stalls = 0
         history.append({"decision": decision.model_dump(), "result": result})
     return False, "Decision budget exhausted."

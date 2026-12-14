@@ -2,7 +2,8 @@
 
 import json
 import os
-from argparse import ArgumentParser
+import subprocess
+from argparse import ArgumentParser, Namespace
 from importlib.metadata import version
 from pathlib import Path
 
@@ -50,6 +51,9 @@ def main() -> None:
     mode.add_argument("--task", help="Live model inspection task")
     command.add_argument("--model", default=default_model)
     command.add_argument("--indexed", action="store_true")
+    command.add_argument("--hybrid", action="store_true", help="Add local MiniLM retrieval")
+    command.add_argument("--context-tokens", type=int, default=1200)
+    command.add_argument("--locate", action="store_true", help="Select one hybrid definition")
     search = commands.add_parser("index", help="Refresh Python symbols and query the index")
     search.add_argument("root", type=Path)
     search.add_argument(
@@ -59,7 +63,43 @@ def main() -> None:
     )
     search.add_argument("query", nargs="?")
     command.add_argument("--allow-disclosure", action="store_true")
+    for live_command in (command, fix):
+        live_command.add_argument(
+            "--manage-resources",
+            action="store_true",
+            help="Preload the selected local Qwen model and release it when finished",
+        )
     args = parser.parse_args()
+    if getattr(args, "locate", False) and not args.hybrid:
+        parser.error("--locate requires --hybrid")
+    if getattr(args, "hybrid", False):
+        if not (
+            args.task
+            and args.allow_disclosure
+            and args.model.startswith("ollama_chat/")
+            and 1 <= args.context_tokens <= 2048
+        ):
+            parser.error("Hybrid requires an approved local task and 1..2048 context tokens")
+        args.indexed = True
+    if getattr(args, "manage_resources", False):
+        from .resources import managed
+
+        if (
+            not args.allow_disclosure
+            or not args.model.startswith("ollama_chat/")
+            or getattr(args, "find", None)
+        ):
+            parser.error("Resource management requires an authorized local live task")
+        try:
+            with managed(args.model, docker=args.command == "fix-shipping"):
+                dispatch(parser, args)
+        except (ValueError, RuntimeError, OSError, subprocess.SubprocessError):
+            parser.error("Local resource setup or cleanup failed")
+        return
+    dispatch(parser, args)
+
+
+def dispatch(parser: ArgumentParser, args: Namespace) -> None:
     if args.command == "index":
         from .index import Index, Lookup
 
@@ -214,6 +254,13 @@ def main() -> None:
                 if args.indexed
                 else Index({p: "\n".join(lines) for p, lines in snapshot(args.root).items()})
             )
+            if args.hybrid:
+                from .hybrid import retrieve
+
+                assert isinstance(decide, Live)
+                decide.packet = retrieve(args.root, idx, args.task, args.context_tokens)
+                if args.locate:
+                    decide.mode = "locate"
             ok, message = inspect_tree(
                 {p: s.splitlines() for p, s in idx.files.items()},
                 decide,

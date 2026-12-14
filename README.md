@@ -1,9 +1,63 @@
 # ForgeAI
 
-**Phase 2A complete · Phase 2B pending approval.** ForgeAI is a local-first
+**Phase 2B · Local hybrid retrieval.** ForgeAI is a local-first
 Python CLI for repository inspection and isolated coding trials. Qwen3 4B
 is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
 for validation results, known limitations and next steps.
+
+## Local hybrid inspection
+
+The [final Phase 2B validation](docs/final-validation.md) measured verified
+selection on 24 shuffled tasks. Deterministic ranking scored 14/24, local
+Qwen3 scored 11/24 and Groq GPT-OSS scored 23/24. Cloud comparison required
+separate approval. These scores cover definition selection only.
+
+See the [refinement results](docs/retrieval-refinement.md) for the 24-task
+holdout, guided selection schema and limitations. Hybrid remains opt-in.
+
+Use a trusted ForgeAI working directory outside the target, the locked live
+extra and an already running loopback Ollama with `all-minilm:latest` and
+`qwen3:4b` installed. After authorizing local inference, run
+
+```powershell
+$env:FORGEAI_LIVE_ENABLED='1'
+.\.venv\Scripts\forgeai.exe inspect path/to/src --hybrid --task "Build the standard user agent header" --locate --context-tokens 1200 --allow-disclosure
+```
+
+`--locate` asks the model to select and read one retrieved definition before
+citing it. Omit it for open-ended indexed inspection with retrieved context.
+Keep `--indexed` alone for the original workflow without embeddings.
+The context limit (1–2048) bounds the added JSON in UTF-8 bytes as a conservative
+Qwen token allowance. It excludes task text, history and generation.
+The embedded Qdrant cache lives under `.forgeai/vectors` in the trusted
+working directory. Keep this private and out of source control. Use one
+process per repository. See [measurements and constraints](docs/hybrid.md).
+
+## Reliability controls
+
+See the [reliability report](docs/reliability.md) for both inspection rounds,
+coding trials, control failures and remaining limitations.
+
+Inspection allows eight exploratory actions within ten decisions. Repeated
+requests receive feedback without dispatch. Exact-declaration requests can
+select unread locations reported by search and then submit an answer based
+on the source they read. A search hit alone is never a valid citation.
+
+Coding runs count exploratory calls separately from test and edit actions.
+The limits are six per revision and twelve per run. The duplicate check
+includes the current diff, so edits permit fresh inspection and testing.
+After a stall, the loop can redirect to the most recent test evidence, ask for
+a different action or submit a passing revision to independent verification.
+No duplicate or timeout can mark a task verified by itself.
+
+For an approved local inspection or coding run, append `--manage-resources`
+to the command when ForgeAI may preload and unload the selected Qwen model.
+This assumes exclusive use of that model. Managed coding checks for Linux
+Docker first. On Windows it requests model release when free physical RAM
+falls below 512 MiB before a container run. The model may have to reload
+on the next decision. The context manager requests release on normal and
+exceptional exits. Hard process termination may bypass cleanup.
+Docker limits are unchanged. No host execution fallback is available.
 
 ## Phase 2A Python repository intelligence
 

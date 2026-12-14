@@ -4,8 +4,8 @@ import argparse
 import json
 import os
 import time
+from contextlib import ExitStack
 from dataclasses import asdict
-from http.client import HTTPConnection
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -14,6 +14,7 @@ from .coding import TOOL, Evaluation, run
 from .demo import shipping_grade
 from .journal import Journal, digest
 from .live import Live, context
+from .resources import local, managed
 from .workspace import Workspace
 
 MODELS = ("qwen2.5:3b", "qwen3:4b")
@@ -57,24 +58,6 @@ TASKS = {
 }
 
 
-def local(path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
-    conn = HTTPConnection("127.0.0.1", 11434, timeout=300)
-    try:
-        conn.request(
-            "GET" if body is None else "POST",
-            "/api/" + path,
-            body=None if body is None else json.dumps(body),
-            headers={"Content-Type": "application/json"},
-        )
-        response = conn.getresponse()
-        if response.status != 200:
-            raise RuntimeError(f"Local Ollama returned {response.status}")
-        data: dict[str, Any] = json.loads(response.read())
-        return data
-    finally:
-        conn.close()
-
-
 class Measured(Live):
     def __init__(self, model: str, task: str, packet: str):
         if model not in MODELS:
@@ -115,7 +98,51 @@ def schedule() -> list[tuple[int, str, str]]:
     ]
 
 
-def run_benchmark(output: Path) -> None:
+NEW_TASKS = {
+    "discount": (
+        "Fix discount to calculate the percentage reduction rounded down to whole cents.",
+        Evaluation(
+            (
+                "shipping",
+                "discount",
+                [[12, 0], [999, 20], [150, 50], [23, 100], [0, 30], [450, 5]],
+            ),
+            [0, 199, 75, 23, 0, 22],
+        ),
+    ),
+    "duplicates": (
+        "Fix distinct_count to count distinct parcel identifiers even when repeated.",
+        Evaluation(
+            (
+                "shipping",
+                "distinct_count",
+                [[[]], [[1]], [[2, 2]], [[1, 2, 1, 3]], [[0, 0, 0, 0]], [[3, 5, 8]]],
+            ),
+            [0, 1, 1, 3, 1, 3],
+        ),
+    ),
+    "overlap": (
+        "Fix overlap so it measures the shared duration of two half-open time intervals.",
+        Evaluation(
+            (
+                "shipping",
+                "overlap",
+                [
+                    [0, 5, 2, 8],
+                    [2, 3, 1, 8],
+                    [4, 6, 6, 9],
+                    [4, 5, 0, 1],
+                    [1, 7, 2, 4],
+                    [3, 3, 2, 8],
+                ],
+            ),
+            [3, 1, 0, 0, 2, 0],
+        ),
+    ),
+}
+
+
+def run_benchmark(output: Path, *, include_new: bool = False) -> None:
     if os.getenv("FORGEAI_LIVE_ENABLED") != "1":
         raise ValueError("Explicit opt-in required")
     os.environ.update(
@@ -129,27 +156,21 @@ def run_benchmark(output: Path) -> None:
     if not all(m in installed for m in MODELS):
         raise RuntimeError("Missing local weights")
     previous = ""
-    with output.open("x", encoding="utf-8") as out:
-        for trial, model, name in schedule():
+    jobs = schedule()
+    if include_new:
+        jobs.extend((1, "qwen3:4b", name) for name in NEW_TASKS)
+    with output.open("x", encoding="utf-8") as out, ExitStack() as resources:
+        for trial, model, name in jobs:
             if previous != model:
-                if previous:
-                    local("chat", {"model": previous, "messages": [], "keep_alive": 0})
+                resources.close()
                 print("Loading", model, flush=True)
-                local(
-                    "chat",
-                    {
-                        "model": model,
-                        "messages": [],
-                        "keep_alive": "10m",
-                        "options": {"num_ctx": 4096},
-                    },
-                )
+                resources.enter_context(managed(model, docker=True))
                 previous = model
             root = Path("examples") / name
             ws = Workspace(root)
             if set(ws.files) != {"shipping.py", "test_shipping.py"}:
                 raise ValueError("Unexpected fixture")
-            objective, grade = TASKS[name]
+            objective, grade = (TASKS | NEW_TASKS)[name]
             task = (
                 objective
                 + " Read code and reproduce failures. Make a minimal fix. Verify with tests."
