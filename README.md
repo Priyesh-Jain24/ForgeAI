@@ -12,6 +12,8 @@ two bearer credentials and launch a single loopback worker. The
 [OpenAPI 3.1 contract](docs/openapi.json) covers tasks, runs, recovery,
 human review, model selection and resumable server-sent events.
 Offline literal search and scripted Docker recovery need no model.
+See [Phase 3A live validation](docs/api-live-validation.md) for the Qwen3
+repair, Docker timeout, review checks, cancellation and interrupted-run recovery.
 
 ## Local hybrid inspection
 

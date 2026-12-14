@@ -2,18 +2,23 @@
 
 ## Phase 3A · Local FastAPI backend
 
+[Live validation](api-live-validation.md) passed with one retry after a
+Docker deadline. Qwen3 4B completed a reviewer-approved repair and passed
+independent verification. Separate live inspections confirmed crash recovery
+and cancellation. The Docker-enabled suite passed 98 tests afterward.
+
 The [backend](api.md) exposes the existing inspection and coding engines
 through an authenticated, bounded queue, SQLite checkpoints, human review
 and resumable event streams. Qwen3 4B remains the local default. Coding
 requires the shipping grader. The server is for one trusted local operator.
 Phase 3B and frontend work have not started.
 
-Validation passed 98 tests including 13 API tests, restricted Docker
+Initial backend validation passed 98 tests including 13 API tests, restricted Docker
 verification, process-exit recovery and OpenAPI contract comparison.
 Ruff lint and formatting, strict mypy and uv checks passed. A separate
 loopback Uvicorn check observed a live SSE event before the worker finished,
 concurrent status access and stream closure after cancellation. API tests
-used scripted or mocked decisions. No new live inference was evaluated.
+used scripted or mocked decisions. Live results are recorded separately above.
 
 ## Phase 2B · 14 December 2026
 
