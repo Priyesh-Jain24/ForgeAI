@@ -5,7 +5,7 @@ import subprocess
 import time
 from collections import Counter
 from collections.abc import Callable
-from concurrent.futures import Future, wait
+from concurrent.futures import CancelledError, Future, wait
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from threading import Thread
@@ -81,6 +81,7 @@ def run(
     approve: str = "",
     reject: str = "",
     mode: str = "correcting",
+    cancelled: Callable[[], bool] | None = None,
 ) -> Report:
     if (
         mode not in {"single", "tools", "correcting"}
@@ -116,6 +117,7 @@ def run(
             [getattr(decide, k, None) for k in ("model", "task", "limit", "cap", "rate")],
         ]
     )
+    resuming = "identity" in state
     if state.setdefault("identity", identity) != identity:
         raise ValueError("Repository, provider or configuration changed")
     if (
@@ -207,6 +209,8 @@ def run(
         return Report(status, reason, history, ws.diff(), True, run_id)
 
     def remaining() -> float:
+        if cancelled and cancelled():
+            raise CancelledError
         left = deadline - time.monotonic()
         if left <= 0:
             raise TimeoutError
@@ -220,7 +224,7 @@ def run(
         state.pop("approval")
         save("approved", fingerprint=approve)
     state["inflight"] = False
-    save("resumed" if journal and journal.seq else "started", mode=mode)
+    save("resumed" if resuming else "started", mode=mode)
     try:
         if failures > retries:
             return finish("budget-exceeded", "Retry limit")

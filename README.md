@@ -1,9 +1,17 @@
 # ForgeAI
 
-**Phase 2B · Local hybrid retrieval.** ForgeAI is a local-first
+**Phase 3A · Local FastAPI backend.** ForgeAI is a local-first
 Python CLI for repository inspection and isolated coding trials. Qwen3 4B
 is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
 for validation results, known limitations and next steps.
+
+## Local API
+
+After Python setup, follow the [backend guide](docs/api.md) to configure
+two bearer credentials and launch a single loopback worker. The
+[OpenAPI 3.1 contract](docs/openapi.json) covers tasks, runs, recovery,
+human review, model selection and resumable server-sent events.
+Offline literal search and scripted Docker recovery need no model.
 
 ## Local hybrid inspection
 

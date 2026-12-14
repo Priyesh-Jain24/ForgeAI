@@ -51,7 +51,11 @@ DECISION = TypeAdapter(
     ]
 )
 PRIVATE = re.compile(r"secret|credential|password|token|^config|^settings|private.key", re.I)
-SECRET = re.compile(r"(?i)api[_-]?key|password\s*=|-{5}BEGIN .*PRIVATE KEY|sk-[\w-]{16,}")
+SECRET = re.compile(
+    r"(?i)api[_-]?key|password\s*=|-{5}BEGIN .*PRIVATE KEY|sk-[\w-]{16,}|"
+    r"gsk_[\w-]{12,}|gh[pousr]_\w{12,}|github_pat_\w+|AKIA[A-Z0-9]{16}|"
+    r"bearer\s+[\w.-]{16,}"
+)
 
 
 def sources(root: Path, *, indexing: bool = False) -> dict[str, str]:

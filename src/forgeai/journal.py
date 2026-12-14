@@ -61,7 +61,15 @@ class Journal:
             )
         self.seq += 1
 
-    def history(self, run_id: str | None = None) -> list[dict[str, Any]]:
+    def record(self, run_id: str) -> dict[str, Any] | None:
+        with closing(sqlite3.connect(self.path)) as db:
+            db.row_factory = sqlite3.Row
+            row = db.execute(
+                "SELECT id,status,seq,updated FROM runs WHERE id=?", (run_id,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def history(self, run_id: str | None = None, *, after: int = 0) -> list[dict[str, Any]]:
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row
             if not run_id:
@@ -73,5 +81,7 @@ class Journal:
                 ]
             return [
                 dict(r, metadata=json.loads(r["metadata"]))
-                for r in db.execute("SELECT * FROM audit WHERE id=? ORDER BY seq", (run_id,))
+                for r in db.execute(
+                    "SELECT * FROM audit WHERE id=? AND seq>? ORDER BY seq", (run_id, after)
+                )
             ]

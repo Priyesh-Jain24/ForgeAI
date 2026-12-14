@@ -1,8 +1,23 @@
 # Implementation roadmap
 
+## Phase 3A · Local FastAPI backend
+
+The [backend](api.md) exposes the existing inspection and coding engines
+through an authenticated, bounded queue, SQLite checkpoints, human review
+and resumable event streams. Qwen3 4B remains the local default. Coding
+requires the shipping grader. The server is for one trusted local operator.
+Phase 3B and frontend work have not started.
+
+Validation passed 98 tests including 13 API tests, restricted Docker
+verification, process-exit recovery and OpenAPI contract comparison.
+Ruff lint and formatting, strict mypy and uv checks passed. A separate
+loopback Uvicorn check observed a live SSE event before the worker finished,
+concurrent status access and stream closure after cancellation. API tests
+used scripted or mocked decisions. No new live inference was evaluated.
+
 ## Phase 2B · 14 December 2026
 
-Phase 2B is complete. See the [paired benchmark](hybrid.md),
+Phase 2B is complete at Git checkpoint `ccf012b`. See the [paired benchmark](hybrid.md),
 [cloud comparison](groq-comparison.md), [refinement](retrieval-refinement.md)
 and [final validation](final-validation.md). Recall@5 reached 24/24 on the
 held-out queries. Local selection under shuffle remained weaker than taking
@@ -55,7 +70,8 @@ completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
 | 1C | Persist checkpoints, reconcile interrupted writes, bind approvals to actions, harden policies and run independent evaluations. |
 | 2A | Tree-sitter parsing, symbol and import indexing, incremental refresh and structured search. |
 | 2B | Implemented local semantic and hybrid retrieval for Python inspection. |
-| 3 | FastAPI, PostgreSQL, Redis and a Next.js dashboard with streamed events and approval controls. |
+| 3A | Local FastAPI service using the existing SQLite journal and engine. |
+| 3B | Deferred pending separate approval. |
 | 4 | GitHub App issue intake and approved PR publication with CI evidence. |
 | 5 | Compare coordinated specialists with the single agent. Consider LangGraph only for measured orchestration needs. |
 | 6 | Harden isolation, authentication, observability, recovery and deployment. |

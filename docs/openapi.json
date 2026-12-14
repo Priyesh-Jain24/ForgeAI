@@ -1,0 +1,866 @@
+{
+  "components": {
+    "schemas": {
+      "Event": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "number"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": true,
+            "title": "Metadata",
+            "type": "object"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seq",
+          "at",
+          "event",
+          "metadata"
+        ],
+        "title": "Event",
+        "type": "object"
+      },
+      "Proposal": {
+        "properties": {
+          "edit": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Edit",
+            "type": "object"
+          },
+          "expires": {
+            "title": "Expires",
+            "type": "number"
+          },
+          "fingerprint": {
+            "title": "Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expires",
+          "fingerprint",
+          "edit"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fingerprint",
+          "decision"
+        ],
+        "title": "Review",
+        "type": "object"
+      },
+      "Settings": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "enum": [
+              "ollama_chat/qwen3:4b",
+              "ollama_chat/qwen2.5:3b"
+            ],
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "Settings",
+        "type": "object"
+      },
+      "Status": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "seq",
+          "updated"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
+      "Task": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "find",
+              "inspect",
+              "demo",
+              "fix-shipping"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ollama_chat/qwen3:4b",
+                  "ollama_chat/qwen2.5:3b"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt": {
+            "default": "",
+            "maxLength": 1200,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "repository": {
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "kind"
+        ],
+        "title": "Task",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Single trusted operator. Repository aliases only. Reviewer required for approvals and model changes.",
+    "title": "ForgeAI local control API",
+    "version": "3A"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/models": {
+      "get": {
+        "description": "Read the persisted local default. See the Settings enum for permitted IDs.",
+        "operationId": "settings_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Settings"
+      },
+      "put": {
+        "description": "Reviewer only. New live tasks inherit this default. Existing runs stay pinned.",
+        "operationId": "configure_models_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Configure"
+      }
+    },
+    "/repositories": {
+      "get": {
+        "description": "List operator-configured aliases without exposing host paths.",
+        "operationId": "repositories_repositories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Repositories Repositories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Repositories"
+      }
+    },
+    "/runs": {
+      "get": {
+        "description": "Most recent 100 API runs.",
+        "operationId": "recent_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Status"
+                  },
+                  "title": "Response Recent Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recent"
+      }
+    },
+    "/runs/{rid}": {
+      "get": {
+        "description": "Get current run state and latest durable event sequence.",
+        "operationId": "status_runs__rid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Status"
+      }
+    },
+    "/runs/{rid}/approval": {
+      "get": {
+        "description": "Reviewer only. Read the exact proposed sandbox edit and expiry.",
+        "operationId": "proposal_runs__rid__approval_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Proposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Proposal"
+      },
+      "post": {
+        "description": "Reviewer only. Approve or reject the pending fingerprint once.",
+        "operationId": "decide_runs__rid__approval_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Review"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide"
+      }
+    },
+    "/runs/{rid}/cancel": {
+      "post": {
+        "description": "Cancel cooperatively. Bounded in-flight operations may finish.",
+        "operationId": "cancel_runs__rid__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel"
+      }
+    },
+    "/runs/{rid}/events": {
+      "get": {
+        "description": "Replay after Last-Event-ID, then stream until paused, interrupted or terminal.",
+        "operationId": "events_runs__rid__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 2147483647,
+              "minimum": 0,
+              "title": "Last-Event-Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Events"
+      }
+    },
+    "/runs/{rid}/history": {
+      "get": {
+        "description": "Read metadata-only execution history, including inspection citations.",
+        "operationId": "history_runs__rid__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Event"
+                  },
+                  "title": "Response History Runs  Rid  History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History"
+      }
+    },
+    "/runs/{rid}/recover": {
+      "post": {
+        "description": "Resume an interrupted API checkpoint with its original budgets and model.",
+        "operationId": "recover_runs__rid__recover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Recover"
+      }
+    },
+    "/tasks": {
+      "post": {
+        "description": "Queue find (literal), inspect (local), demo (scripted) or fix-shipping (local).\nOnly demo omits prompt. Both coding modes require shipping and review each edit.",
+        "operationId": "submit_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Task"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Submit"
+      }
+    }
+  }
+}

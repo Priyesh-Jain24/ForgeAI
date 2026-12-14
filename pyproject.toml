@@ -4,10 +4,13 @@ version = "0.1.0"
 description = "ForgeAI software engineering agent foundation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "fastapi>=0.115,<1",
+    "portalocker>=4.4.2,<5",
     "pydantic>=2.10,<3",
     "qdrant-client>=1.20.1,<2",
     "tree-sitter>=0.25,<0.27",
     "tree-sitter-python>=0.25,<0.26",
+    "uvicorn>=0.34,<1",
 ]
 
 [project.scripts]
@@ -23,7 +26,12 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.11", "mypy>=1.15"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.11",
+    "mypy>=1.15",
+    "httpx>=0.28,<1",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
