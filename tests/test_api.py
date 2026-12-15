@@ -107,6 +107,7 @@ def test_openapi_and_sse(client: TestClient) -> None:
     assert client.get(path).json()["status"] == "completed"
     tail = client.get(path + "/events", headers={"Last-Event-ID": str(len(events) - 1)})
     assert tail.text.count("data: ") == 1
+    assert tail.text.startswith(": connected\n\n")
     for action in ["recover", "cancel"]:
         assert client.post(path + "/" + action).status_code == 409
 

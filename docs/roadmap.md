@@ -1,5 +1,16 @@
 # Implementation roadmap
 
+## Phase 3C · Real-time integration
+
+The [dashboard](dashboard.md) follows the active worker over SSE, resumes
+by sequence and reconciles with persisted FastAPI state. Browser validation
+covers a local Qwen3 repair, cancellation and recovery after worker exit.
+
+## Phase 3B · Local dashboard
+
+The [dashboard](dashboard.md) supports submission, timeline and history,
+pending edit review, cancellation, recovery and local model settings.
+
 ## Phase 3A · Local FastAPI backend
 
 [Live validation](api-live-validation.md) passed with one retry after a
@@ -11,7 +22,6 @@ The [backend](api.md) exposes the existing inspection and coding engines
 through an authenticated, bounded queue, SQLite checkpoints, human review
 and resumable event streams. Qwen3 4B remains the local default. Coding
 requires the shipping grader. The server is for one trusted local operator.
-Phase 3B and frontend work have not started.
 
 Initial backend validation passed 98 tests including 13 API tests, restricted Docker
 verification, process-exit recovery and OpenAPI contract comparison.
@@ -76,7 +86,8 @@ completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
 | 2A | Tree-sitter parsing, symbol and import indexing, incremental refresh and structured search. |
 | 2B | Implemented local semantic and hybrid retrieval for Python inspection. |
 | 3A | Local FastAPI service using the existing SQLite journal and engine. |
-| 3B | Deferred pending separate approval. |
+| 3B | Local Next.js dashboard with server-side credentials and polling. |
+| 3C | Resumable SSE and browser-to-agent validation. |
 | 4 | GitHub App issue intake and approved PR publication with CI evidence. |
 | 5 | Compare coordinated specialists with the single agent. Consider LangGraph only for measured orchestration needs. |
 | 6 | Harden isolation, authentication, observability, recovery and deployment. |

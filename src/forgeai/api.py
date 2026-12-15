@@ -228,6 +228,7 @@ def create_app(
         await run_in_threadpool(service.status, rid)
 
         async def stream() -> AsyncIterator[str]:
+            yield ": connected\n\n"
             cursor = last_event_id
             idle = 0
             while True:

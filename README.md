@@ -1,7 +1,7 @@
 # ForgeAI
 
-**Phase 3A · Local FastAPI backend.** ForgeAI is a local-first
-Python CLI for repository inspection and isolated coding trials. Qwen3 4B
+**Phase 3C · Real-time dashboard.** ForgeAI provides a [Next.js workspace](docs/dashboard.md),
+FastAPI service and Python CLI for repository inspection and isolated coding trials. Qwen3 4B
 is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
 for validation results, known limitations and next steps.
 
