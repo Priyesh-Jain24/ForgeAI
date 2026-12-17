@@ -100,11 +100,18 @@ def run(
     except (OSError, ValueError):
         return Report("blocked", "Cannot snapshot tree", [], "", False)
 
+    from .coordination import Coordinator
     from .live import Live
-    from .team import Shared, Team
+    from .team import Handoff, Shared, Team
 
     if isinstance(decide, Live):
         decide.source_paths = tuple(sorted(ws.files))
+    multi = (
+        isinstance(decide, Live)
+        and decide.local
+        and mode == "correcting"
+        and sum(not protected(p) for p in ws.files) > 1
+    )
     team = decide if isinstance(decide, Team) else None
     if team:
         if mode != "correcting":
@@ -267,12 +274,60 @@ def run(
                 elif mode == "single" and attempts > 1:
                     return finish("failed", "Single response did not edit source")
                 else:
+                    coordinated = None
+                    queued = bool(state.get("coordination", {}).get("queue"))
                     if team:
-                        team.schedule(history, ws.files, revision)
-                    state["inflight"] = True
+                        if queued:
+                            team.role = "coder"
+                        else:
+                            team.schedule(history, ws.files, revision)
+                    tested = next(
+                        (
+                            e
+                            for e in reversed(history)
+                            if e.get("action") == "run_tests" and e.get("revision") == revision
+                        ),
+                        None,
+                    )
+                    fixed = ""
+                    if multi and not team and not queued:
+                        if not tested:
+                            fixed = "run_tests"
+                        elif passed == revision:
+                            fixed = "complete" if revision else "blocked"
+                    if multi and not fixed and (not team or team.role == "coder"):
+                        assert isinstance(decide, Live)
+                        coordinated = Coordinator(
+                            decide,
+                            ws.files,
+                            state.get("coordination", {}),
+                            team.source if team else "",
+                            team.shared.finding if team else "",
+                        )
+                    state["inflight"] = not (fixed or queued)
                     save("decision_requested")
                     try:
-                        raw = bounded_decision(decide, json.dumps(history), deadline)
+                        if fixed:
+                            raw = json.dumps(
+                                {"action": fixed, "reason": "No failing baseline"}
+                                if fixed == "blocked"
+                                else {"action": fixed}
+                            )
+                        else:
+                            step = coordinated.decide if coordinated else decide
+                            raw = bounded_decision(step, json.dumps(history), deadline)
+                            if coordinated:
+                                state["coordination"] = dict(
+                                    queue=coordinated.queue, error=coordinated.error
+                                )
+                                if team and raw != "{}":
+                                    team.shared.transfers.append(
+                                        Handoff(
+                                            agent="coder",
+                                            action="apply_patch",
+                                            revision=revision,
+                                        )
+                                    )
                     except ValueError:
                         if not team:
                             raise

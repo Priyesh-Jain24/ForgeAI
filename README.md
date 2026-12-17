@@ -1,6 +1,6 @@
 # ForgeAI
 
-**Phase 6 · [Hardening and validation](docs/validation.md).** ForgeAI provides a [Next.js workspace](docs/dashboard.md),
+**[Phase 7A · Multi-file coding](docs/multifile.md)** · [V1 validation](docs/validation.md). ForgeAI provides a [Next.js workspace](docs/dashboard.md),
 FastAPI service and Python CLI for repository inspection and isolated coding trials. Qwen3 4B
 is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
 for validation results, known limitations and next steps.

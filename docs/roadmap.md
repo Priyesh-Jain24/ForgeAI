@@ -1,5 +1,11 @@
 # Implementation roadmap
 
+## Phase 7A · General-purpose multi-file coding
+
+The local tag `forgeai-v1` preserves Phase 6 at `f869139`. See the
+[paired evaluation](multifile.md) for coordinated Python edits, limitations
+and results. Phase 7B has not started.
+
 ## Phase 6 · Hardening and validation
 
 See the [security review and final validation](validation.md) for local

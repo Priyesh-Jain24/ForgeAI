@@ -75,7 +75,12 @@ HOLDOUT: list[Case] = [
 
 
 def trial(
-    root: Path, task: str, grade: Evaluation, team: bool, helper: Evaluation | None = None
+    root: Path,
+    task: str,
+    grade: Evaluation,
+    team: bool,
+    helper: Evaluation | None = None,
+    regression: Evaluation | None = None,
 ) -> dict[str, Any]:
     provider = (
         Team(DEFAULT_MODEL, task)
@@ -109,7 +114,27 @@ def trial(
             seconds=150,
             container_seconds=25,
         )
-        extra = {}
+        extra: dict[str, Any] = {}
+        if regression:
+            extra["changed_files"] = sorted(journal.state.get("overlay", {}))
+            files = Workspace(root).base | journal.state.get("overlay", {})
+            try:
+                probe = execute(
+                    {p: s for p, s in files.items() if not protected(p)},
+                    25,
+                    regression.inputs,
+                    deadline=started + 150,
+                )
+                extra["regression"] = probe.code != 0 or json.dumps(
+                    json.loads(probe.stdout)
+                ) != json.dumps(regression.expected)
+            except (RuntimeError, TimeoutError):
+                extra["regression"] = None
+            except (ValueError, RecursionError):
+                extra["regression"] = True
+            if report.outcome == "verified" and extra["regression"] is not False:
+                report.outcome = "failed"
+                report.reason = "Regression check did not pass"
         if helper and report.outcome == "verified":
             overlay = journal.verified(journal.id)["overlay"]
             extra["changed_files"] = sorted(overlay)
