@@ -370,17 +370,28 @@ try {
             seq: 1,
             at: Date.now() / 1000,
             event: "queued",
-            metadata: { kind: "repair", repository: "gh-fixture" },
+            metadata: {
+              kind: "repair",
+              repository: "gh-fixture",
+              agent: "reviewer",
+              handoffs: 7,
+            },
           },
         ],
       }),
     );
     await page.reload();
+    await page.getByLabel("Agent activity").getByText("7 decisions").waitFor();
+    await button("New task").click();
+    await dialog.getByLabel("Task type").selectOption("fix-shipping");
+    await dialog.getByLabel("Coding strategy").selectOption("team");
+    await page.keyboard.press("Escape");
     await button("GitHub").click();
     await button("Discover repositories").click();
     await page.getByLabel("GitHub repository").selectOption(repo);
     await button("Clone and list issues").click();
     await page.getByText("#7 Fix fee").waitFor();
+    await page.getByLabel("Coding strategy").selectOption("team");
     await button("Prepare local commit").click();
     await page.getByText("+return 0 if total >= 50 else 5").waitFor();
     assert.equal(approvals, 0);

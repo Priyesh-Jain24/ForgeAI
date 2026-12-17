@@ -1,11 +1,14 @@
 # ForgeAI
 
-**Phase 4 · [GitHub integration](docs/github.md).** ForgeAI provides a [Next.js workspace](docs/dashboard.md),
+**Phase 5 · [Sequential orchestration](docs/orchestration.md).** ForgeAI provides a [Next.js workspace](docs/dashboard.md),
 FastAPI service and Python CLI for repository inspection and isolated coding trials. Qwen3 4B
 is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
 for validation results, known limitations and next steps.
 
 ## Local API
+
+Use the [GitHub workflow](docs/github.md) for graded issue repairs and
+reviewer-approved draft PRs. Coding tasks can opt into five sequential roles.
 
 After Python setup, follow the [backend guide](docs/api.md) to configure
 two bearer credentials and launch a single loopback worker. The

@@ -9,6 +9,7 @@ import {
   type Task,
   type Model,
   type Kind,
+  type Strategy,
 } from "@/lib/api";
 const kindInfo: Record<Kind, string> = {
   find: "Search filtered Python files for literal text.",
@@ -31,6 +32,7 @@ export function TaskForm({
   submit: (t: Task) => void;
 }) {
   const sample = data.session.preview;
+  const [strategy, setStrategy] = useState<Strategy>("single");
   const [kind, setKind] = useState<Kind>("find"),
     [repo, setRepo] = useState(
       data.repos.includes("shipping") ? "shipping" : data.repos[0],
@@ -45,6 +47,7 @@ export function TaskForm({
         const live = kind === "inspect" || kind === "fix-shipping";
         submit({
           kind,
+          strategy: kind === "fix-shipping" ? strategy : undefined,
           repository:
             kind === "demo" || kind === "fix-shipping" ? "shipping" : repo,
           prompt: kind === "demo" ? undefined : prompt.trim(),
@@ -102,6 +105,9 @@ export function TaskForm({
           </select>
         </label>
       )}
+      {kind === "fix-shipping" && (
+        <StrategyPicker value={strategy} onChange={setStrategy} />
+      )}
       <Button
         type={sample ? "button" : "submit"}
         onClick={() => {
@@ -115,5 +121,27 @@ export function TaskForm({
         {sample ? "Connect API to submit" : "Submit task"}
       </Button>
     </form>
+  );
+}
+
+export function StrategyPicker({
+  value,
+  onChange,
+}: {
+  value: Strategy;
+  onChange: (value: Strategy) => void;
+}) {
+  return (
+    <label className="flex flex-wrap gap-2 items-center">
+      Coding strategy
+      <select
+        className="rounded-md bg-zinc-900 p-2"
+        value={value}
+        onChange={(e) => onChange(e.target.value as Strategy)}
+      >
+        <option value="single">Single agent</option>
+        <option value="team">Five agents � sequential</option>
+      </select>
+    </label>
   );
 }

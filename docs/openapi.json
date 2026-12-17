@@ -87,6 +87,15 @@
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$",
             "title": "Repo",
             "type": "string"
+          },
+          "strategy": {
+            "default": "single",
+            "enum": [
+              "single",
+              "team"
+            ],
+            "title": "Strategy",
+            "type": "string"
           }
         },
         "required": [
@@ -262,6 +271,15 @@
             "pattern": "^[a-z][a-z0-9_-]{0,47}$",
             "title": "Repository",
             "type": "string"
+          },
+          "strategy": {
+            "default": "single",
+            "enum": [
+              "single",
+              "team"
+            ],
+            "title": "Strategy",
+            "type": "string"
           }
         },
         "required": [
@@ -282,7 +300,7 @@
   "info": {
     "description": "Single trusted operator. Repository aliases only. Reviewer required for approvals and model changes.",
     "title": "ForgeAI local control API",
-    "version": "4"
+    "version": "5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1243,7 +1261,7 @@
     },
     "/tasks": {
       "post": {
-        "description": "Queue find (literal), inspect (local), demo (scripted) or fix-shipping (local).\nOnly demo omits prompt. Both coding modes require shipping and review each edit.",
+        "description": "Queue find (literal), inspect (local), demo (scripted) or fix-shipping (local).\nUse strategy team for fix-shipping. Submit issue repairs via /github/tasks.",
         "operationId": "submit_tasks_post",
         "requestBody": {
           "content": {

@@ -100,6 +100,15 @@ def run(
     except (OSError, ValueError):
         return Report("blocked", "Cannot snapshot tree", [], "", False)
 
+    from .team import Shared, Team
+
+    team = decide if isinstance(decide, Team) else None
+    if team:
+        if mode != "correcting":
+            raise ValueError("Team requires full review and verification")
+        team.shared = Shared.model_validate(state.get("team", {}))
+        if team.shared.transfers:
+            team.role = team.shared.transfers[-1].agent
     usage = getattr(decide, "usage", None)
     identity = digest(
         [
@@ -191,6 +200,9 @@ def run(
             if usage is not None:
                 state["usage"] = asdict(usage)
                 data["usage"] = state["usage"]
+            if team:
+                data["agent"] = team.role
+                data["handoffs"] = len(state.get("team", {}).get("transfers", []))
             journal.save(event, status, attempts=attempts, revision=revision, **data)
 
     def finish(status: str, reason: str) -> Report:
@@ -243,10 +255,19 @@ def run(
                 elif mode == "single" and attempts > 1:
                     return finish("failed", "Single response did not edit source")
                 else:
+                    if team:
+                        team.schedule(history, ws.files, revision)
                     state["inflight"] = True
                     save("decision_requested")
-                    raw = bounded_decision(decide, json.dumps(history), deadline)
+                    try:
+                        raw = bounded_decision(decide, json.dumps(history), deadline)
+                    except ValueError:
+                        if not team:
+                            raise
+                        raw = "{}"  # Existing bounded invalid-decision recovery.
                     state["inflight"] = False
+                    if team:
+                        state["team"] = team.shared.model_dump()
             remaining()
             try:
                 if len(raw) > 32768:
@@ -274,7 +295,7 @@ def run(
             )
             exhausted = exploring and (exploration >= 12 or since_edit >= 6)
             if repeats[key] > 1 or exhausted:
-                if passed == revision and ws.status() and mode == "correcting":
+                if not team and passed == revision and ws.status() and mode == "correcting":
                     action = "complete"
                     tool = Request(action="complete")
                 else:

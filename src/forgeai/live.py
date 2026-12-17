@@ -434,6 +434,12 @@ class Live:
                 ),
             },
         ]
+        raw = self.infer(messages, schema)
+        return decode_location(raw, actions) if locating else raw
+
+    def infer(self, messages: list[dict[str, str]], schema: dict[str, Any]) -> str:
+        if os.getenv("FORGEAI_LIVE_ENABLED") != "1":
+            raise RuntimeError("Live inference disabled")
         u = self.usage
         # Reserve the full local context or a conservative UTF-8 byte bound.
         reserve = (
@@ -495,7 +501,7 @@ class Live:
             ):
                 raise BudgetExceeded
             raw = str(response.choices[0].message.content)
-            return decode_location(raw, actions) if locating else raw
+            return raw
         except BudgetExceeded:
             raise
         except Exception as exc:

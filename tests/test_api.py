@@ -17,6 +17,7 @@ from forgeai.api import create_app
 from forgeai.journal import Journal
 from forgeai.live import DEFAULT_MODEL, Live
 from forgeai.providers import scripted
+from forgeai.team import Team
 
 OP = {"Authorization": "Bearer " + "o" * 40}
 REVIEW = {"Authorization": "Bearer " + "r" * 40}
@@ -329,3 +330,65 @@ def test_docker_approved_recovery(client: TestClient, tmp_path: Path) -> None:
     wait(client, path, "verified", 60)
     assert original.read_bytes() == before
     assert "verification_started" in client.get(path + "/events").text
+
+
+@pytest.mark.skipif(os.getenv("FORGEAI_DOCKER_TESTS") != "1", reason="Docker opt-in")
+def test_team_recovery(
+    client_for: Callable[[], TestClient], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FORGEAI_LIVE_ENABLED", "1")
+    replies = iter(
+        [
+            dict(symbol="fee", acceptance="free from 50"),
+            dict(path="shipping.py"),
+            dict(old="return 5", new="return 0 if total >= 50 else 5"),
+            dict(decision="accept", finding=""),
+        ]
+    )
+
+    def infer(self: Team, *args: Any) -> str:
+        self.usage.requests += 1
+        self.usage.input_tokens += 10
+        return json.dumps(next(replies))
+
+    monkeypatch.setattr(Team, "infer", infer)
+    original = service.Job.save
+
+    def crash(self: service.Job, event: str, status: str = "running", **meta: Any) -> None:
+        original(self, event, status, **meta)
+        if event == "tool_finished":
+            raise SystemExit
+
+    with client_for() as c, monkeypatch.context() as patch:
+        patch.setattr(service.Job, "save", crash)
+        path = start(
+            c,
+            dict(kind="fix-shipping", repository="shipping", strategy="team", prompt="fix fee"),
+        )
+        wait(c, path, "interrupted")
+    with client_for() as c:
+        assert c.post(path + "/recover").status_code == 202
+        wait(c, path, "awaiting-approval", 45)
+        fp = c.get(path + "/approval", headers=REVIEW).json()["fingerprint"]
+        assert (
+            c.post(
+                path + "/approval", json=dict(decision="approve", fingerprint=fp)
+            ).status_code
+            == 403
+        )
+    with client_for() as c:
+        assert (
+            c.post(
+                path + "/approval",
+                headers=REVIEW,
+                json=dict(decision="approve", fingerprint=fp),
+            ).status_code
+            == 202
+        )
+        wait(c, path, "verified", 60)
+        events = c.get(path + "/history").json()
+        assert [
+            e["metadata"]["agent"] for e in events if e["event"] == "decision_requested"
+        ] == ["planner", "researcher", "tester", "coder", "tester", "reviewer", "reviewer"]
+        assert events[-1]["metadata"]["usage"]["input_tokens"] == 40
+        assert "free from 50" not in c.get(path + "/events").text

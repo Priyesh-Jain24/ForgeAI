@@ -21,6 +21,7 @@ from .inspection import DECISION, SECRET, inspect_tree, sources
 from .journal import Journal, digest
 from .live import DEFAULT_MODEL, Live, Usage
 from .providers import scripted
+from .team import Team
 
 Model = Literal["ollama_chat/qwen3:4b", "ollama_chat/qwen2.5:3b"]
 ALIAS = r"^[a-z][a-z0-9_-]{0,47}$"
@@ -61,6 +62,7 @@ class Settings(Strict):
 
 
 class Task(Strict):
+    strategy: Literal["single", "team"] = "single"
     repository: str = Field(pattern=ALIAS)
     kind: Literal["find", "inspect", "demo", "fix-shipping", "repair"]
     prompt: str = Field(default="", max_length=1200)
@@ -68,6 +70,8 @@ class Task(Strict):
 
     @model_validator(mode="after")
     def check(self) -> "Task":
+        if self.strategy == "team" and self.kind not in ("fix-shipping", "repair"):
+            raise ValueError("Coding only")
         if self.kind in ("demo", "fix-shipping") and self.repository != "shipping":
             raise ValueError("No registered evaluator")
         if (self.kind == "demo") != (not self.prompt):
@@ -190,6 +194,8 @@ class Service:
         self.status(rid)
         safe = {
             "action",
+            "agent",
+            "handoffs",
             "attempts",
             "revision",
             "exit_code",
@@ -308,7 +314,9 @@ class Service:
                 self._inspect(job, task, root)
             else:
                 provider = (
-                    Live(task.model, task.prompt, disable_thinking=True, coding_index=True)
+                    Team(task.model, task.prompt)
+                    if task.model and task.strategy == "team"
+                    else Live(task.model, task.prompt, disable_thinking=True, coding_index=True)
                     if task.model
                     else shipping_script
                 )

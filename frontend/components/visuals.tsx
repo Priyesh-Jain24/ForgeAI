@@ -223,6 +223,8 @@ export function Timeline({
   run: Run;
   sample: boolean;
 }) {
+  const agents = ["planner", "researcher", "tester", "coder", "reviewer"];
+  const current = list.findLast((e) => e.metadata.agent)?.metadata;
   const filtered = list.filter(
     (e, i) =>
       !["decision_requested", "test_started"].includes(e.event) ||
@@ -231,6 +233,31 @@ export function Timeline({
   return (
     <div className="timeline">
       <h3>Execution timeline</h3>
+      {current && (
+        <div
+          className="flex flex-wrap gap-1 px-4 pb-2 text-[11px]"
+          aria-label="Agent activity"
+        >
+          {agents.map((role) => (
+            <span
+              key={role}
+              className={
+                "capitalize rounded px-1.5 py-1 " +
+                (current.agent === role && active(run.status)
+                  ? "bg-orange-400/15 text-orange-300"
+                  : list.some((e) => e.metadata.agent === role)
+                    ? "text-zinc-200 bg-zinc-800"
+                    : "text-zinc-500")
+              }
+            >
+              {role}
+            </span>
+          ))}
+          <span className="py-1 text-zinc-400">
+            {current.handoffs} decisions
+          </span>
+        </div>
+      )}
       <ol
         key={run.id}
         ref={(node) => {
@@ -272,6 +299,7 @@ export function Timeline({
           )
             label = "Prepare patch";
           if (t === "run_tests") label += error ? " · failed" : " · passed";
+          if (e.metadata.agent) label = e.metadata.agent + " · " + label;
           const time = new Date(e.at * 1000).toLocaleTimeString("en-GB", {
             hour12: false,
           });

@@ -1,3 +1,5 @@
+import { StrategyPicker } from "./task-form";
+import type { Strategy } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { GitBranch, GitPullRequest, FolderGit2 } from "lucide-react";
 import { request, type Run, type Workspace } from "@/lib/api";
@@ -38,6 +40,7 @@ export function GitHub({
   data: Workspace;
   submitted: (id: string) => void;
 }) {
+  const [strategy, setStrategy] = useState<Strategy>("single");
   const [repos, list] = useState<string[]>([]),
     [repo, choose] = useState(""),
     [clone, show] = useState<Clone>(),
@@ -88,6 +91,7 @@ export function GitHub({
       const run = await request<Run>("github/tasks", "POST", {
         repo,
         mode,
+        strategy: mode === "repair" ? strategy : undefined,
         number: issue.number,
         fingerprint: issue.fingerprint,
       });
@@ -183,6 +187,9 @@ export function GitHub({
               {clone.alias} · {clone.sha.slice(0, 10)}
             </code>
             {!clone.issues.length && <p>No eligible open issues.</p>}
+            {!!clone.issues.length && (
+              <StrategyPicker value={strategy} onChange={setStrategy} />
+            )}
             {clone.issues.map((issue) => (
               <div
                 key={issue.number}

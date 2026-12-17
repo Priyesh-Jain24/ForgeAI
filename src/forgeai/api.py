@@ -100,7 +100,7 @@ def create_app(
     restricted = [Depends(review_only)]
     app = FastAPI(
         title="ForgeAI local control API",
-        version="4",
+        version="5",
         lifespan=lifespan,
         description=(
             "Single trusted operator. Repository aliases only. "
@@ -174,7 +174,7 @@ def create_app(
     @app.post("/tasks", status_code=202, response_model=Status)
     def submit(task: Task) -> dict[str, Any]:
         """Queue find (literal), inspect (local), demo (scripted) or fix-shipping (local).
-        Only demo omits prompt. Both coding modes require shipping and review each edit.
+        Use strategy team for fix-shipping. Submit issue repairs via /github/tasks.
         """
         if any(value in task.prompt for value in (operator, reviewer)):
             raise HTTPException(422, "Invalid request")

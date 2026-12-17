@@ -8,7 +8,9 @@ export const names: Record<Model, string> = {
   "ollama_chat/qwen2.5:3b": "Qwen2.5 3B",
 };
 export type Kind = "demo" | "find" | "inspect" | "fix-shipping";
+export type Strategy = "single" | "team";
 export type Task = {
+  strategy?: Strategy;
   kind: Kind;
   repository: string;
   prompt?: string;
@@ -20,6 +22,8 @@ export type Audit = {
   event: string;
   at: number;
   metadata: {
+    agent?: "planner" | "researcher" | "coder" | "reviewer" | "tester";
+    handoffs?: number;
     kind?: Kind | "repair";
     repository?: string;
     model?: Model;

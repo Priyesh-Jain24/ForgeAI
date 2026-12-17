@@ -1,5 +1,11 @@
 # Implementation roadmap
 
+## Phase 5 · Multi-agent orchestration
+
+The [sequential team](orchestration.md) shares one local model, the coding
+engine, approval gates and verification budgets. Single-agent execution
+remains the default pending broader evaluation.
+
 ## Phase 4 · GitHub integration
 
 The [GitHub workflow](github.md) connects allowlisted repositories and
@@ -96,7 +102,7 @@ completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
 | 3B | Local Next.js dashboard with server-side credentials and polling. |
 | 3C | Resumable SSE and browser-to-agent validation. |
 | 4 | GitHub issue intake, isolated commits and approved draft pull requests. |
-| 5 | Compare coordinated specialists with the single agent. Consider LangGraph only for measured orchestration needs. |
+| 5 | Sequential specialists, persisted handoffs and a paired local benchmark. |
 | 6 | Harden isolation, authentication, observability, recovery and deployment. |
 
 ## Evaluation protocol
