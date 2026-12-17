@@ -1,5 +1,12 @@
 # Implementation roadmap
 
+## Phase 4 · GitHub integration
+
+The [GitHub workflow](github.md) connects allowlisted repositories and
+issues to local runs and reviewer-approved draft PRs. Validation uses
+mock responses and a dedicated temporary Git remote. Hosted CI evidence
+and credential renewal remain unverified.
+
 ## Phase 3C · Real-time integration
 
 The [dashboard](dashboard.md) follows the active worker over SSE, resumes
@@ -88,7 +95,7 @@ completed 3/6 with indexed tools and 0/6 with text search. Indexed runs used
 | 3A | Local FastAPI service using the existing SQLite journal and engine. |
 | 3B | Local Next.js dashboard with server-side credentials and polling. |
 | 3C | Resumable SSE and browser-to-agent validation. |
-| 4 | GitHub App issue intake and approved PR publication with CI evidence. |
+| 4 | GitHub issue intake, isolated commits and approved draft pull requests. |
 | 5 | Compare coordinated specialists with the single agent. Consider LangGraph only for measured orchestration needs. |
 | 6 | Harden isolation, authentication, observability, recovery and deployment. |
 

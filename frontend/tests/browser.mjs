@@ -29,6 +29,9 @@ const env = {
   FORGEAI_REPOSITORIES: "{}",
   FORGEAI_MODEL: "ollama_chat/qwen3:4b",
 };
+delete env.FORGEAI_GITHUB_TOKEN;
+delete env.FORGEAI_GITHUB_REPOS;
+delete env.FORGEAI_GITHUB_GRADERS;
 delete env.FORGEAI_API_TOKEN;
 delete env.FORGEAI_REVIEW_TOKEN;
 async function start(cmd, args, config, probe, cwd = process.cwd()) {
@@ -169,6 +172,16 @@ try {
     ).status,
     403,
   );
+  assert.equal(
+    (
+      await fetch(operator.url + "/api/forge/github/review", {
+        method: "POST",
+        headers: authHeaders,
+        body: "{}",
+      })
+    ).status,
+    403,
+  );
   operator.proc.kill();
   const live = await web({
     ...env,
@@ -297,6 +310,89 @@ try {
       "streams",
     );
   } else {
+    await button("GitHub").click();
+    await button("Discover repositories").click();
+    await page
+      .getByText("No repositories configured on the API server.")
+      .waitFor();
+    const repo = "forge-test/fees",
+      run = "d".repeat(32),
+      fingerprint = "f".repeat(64);
+    const responsesByPath = {
+      publications: [],
+      repositories: [repo],
+      clone: {
+        alias: "gh-fixture",
+        sha: "e".repeat(40),
+        issues: [
+          { number: 7, title: "Fix fee", body: "Boundary", fingerprint },
+        ],
+      },
+      prepare: {
+        run,
+        repo,
+        fingerprint,
+        title: "Fix issue #7",
+        body: "Refs #7",
+        branch: "forgeai-test",
+        base: "main",
+        commit: "a".repeat(40),
+        sha: "b".repeat(40),
+        diff: "+return 0 if total >= 50 else 5",
+        expires: Date.now() / 1000 + 600,
+      },
+      review: { url: "https://github.com/forge-test/fees/pull/8" },
+    };
+    let approvals = 0;
+    await page.route("**/api/forge/github/*", async (route) => {
+      const op = route.request().url().split("/").at(-1);
+      if (op === "review") {
+        assert.deepEqual(route.request().postDataJSON(), {
+          run,
+          fingerprint,
+          decision: "publish",
+        });
+        approvals++;
+      }
+      await route.fulfill({ json: responsesByPath[op] });
+    });
+    await page.route("**/api/forge/runs", (route) =>
+      route.fulfill({
+        json: [
+          { id: run, status: "verified", seq: 1, updated: Date.now() / 1000 },
+        ],
+      }),
+    );
+    await page.route("**/api/forge/runs/" + run + "/history", (route) =>
+      route.fulfill({
+        json: [
+          {
+            seq: 1,
+            at: Date.now() / 1000,
+            event: "queued",
+            metadata: { kind: "repair", repository: "gh-fixture" },
+          },
+        ],
+      }),
+    );
+    await page.reload();
+    await button("GitHub").click();
+    await button("Discover repositories").click();
+    await page.getByLabel("GitHub repository").selectOption(repo);
+    await button("Clone and list issues").click();
+    await page.getByText("#7 Fix fee").waitFor();
+    await button("Prepare local commit").click();
+    await page.getByText("+return 0 if total >= 50 else 5").waitFor();
+    assert.equal(approvals, 0);
+    await button("Approve push and draft PR").click();
+    await page.getByText("View draft pull request").waitFor();
+    assert.equal(approvals, 1);
+    await page.unrouteAll({ behavior: "wait" });
+    await page.reload();
+    await page.getByText("No runs yet").waitFor();
+    console.log(
+      "Mock GitHub discovery, issue listing, commit review and explicit draft approval passed",
+    );
     await button("New task").click();
     await dialog.getByLabel("Task type").selectOption("find");
     await dialog.getByRole("textbox").fill("def fee");

@@ -38,13 +38,31 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
 
 
+class Grader(Strict):
+    module: str = Field(pattern=r"^[a-zA-Z_]\w*$")
+    function: str = Field(pattern=r"^[a-zA-Z_]\w*$")
+    cases: list[list[int | list[int]]] = Field(min_length=1, max_length=100)
+    expected: list[int]
+
+
+def grading(origin: dict[str, Any]) -> coding.Evaluation:
+    key = f"{origin['repo']}#{origin['number']}"
+    config = json.loads(os.getenv("FORGEAI_GITHUB_GRADERS", "{}"))
+    if key not in config:
+        raise Conflict
+    g = Grader.model_validate(config[key])
+    if len(g.cases) != len(g.expected):
+        raise Conflict
+    return coding.Evaluation((g.module, g.function, g.cases), g.expected)
+
+
 class Settings(Strict):
     model: Model
 
 
 class Task(Strict):
     repository: str = Field(pattern=ALIAS)
-    kind: Literal["find", "inspect", "demo", "fix-shipping"]
+    kind: Literal["find", "inspect", "demo", "fix-shipping", "repair"]
     prompt: str = Field(default="", max_length=1200)
     model: Model | None = None
 
@@ -215,15 +233,21 @@ class Service:
         self.pool.submit(self._execute, job, task, decision)
         return self.status(job.id)
 
-    def submit(self, task: Task) -> dict[str, Any]:
+    def submit(self, task: Task, origin: dict[str, Any] | None = None) -> dict[str, Any]:
         with self.lock:
             if task.repository not in self.roots:
                 raise Missing
-            if task.kind in ("inspect", "fix-shipping") and not task.model:
+            if task.kind == "repair":
+                if not origin:
+                    raise Conflict
+                grading(origin)
+            if task.kind in ("inspect", "fix-shipping", "repair") and not task.model:
                 task = task.model_copy(update={"model": self.settings().model})
             job = Job(self.db, self.lock)
             job.state.update(
-                api_task=task.model_dump(), api_root=digest(str(self.roots[task.repository]))
+                github=origin,
+                api_task=task.model_dump(),
+                api_root=digest(str(self.roots[task.repository])),
             )
             return self._enqueue(job)
 
@@ -291,7 +315,7 @@ class Service:
                 result = coding.run(
                     root,
                     provider,
-                    shipping_grade(),
+                    grading(job.state["github"]) if task.kind == "repair" else shipping_grade(),
                     journal=job,
                     review=True,
                     approve=review.fingerprint

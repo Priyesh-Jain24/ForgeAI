@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
+from .github import router
 from .service import Busy, Conflict, Missing, Review, Service, Settings, Task
 
 RunID = Annotated[str, PathParam(pattern=r"^[0-9a-f]{32}$")]
@@ -99,7 +100,7 @@ def create_app(
     restricted = [Depends(review_only)]
     app = FastAPI(
         title="ForgeAI local control API",
-        version="3A",
+        version="4",
         lifespan=lifespan,
         description=(
             "Single trusted operator. Repository aliases only. "
@@ -249,4 +250,5 @@ def create_app(
             stream(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"}
         )
 
+    app.include_router(router(service, restricted))
     return app

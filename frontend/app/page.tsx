@@ -48,6 +48,8 @@ import {
   type Task,
   type Workspace,
 } from "@/lib/api";
+import { GitHub } from "@/components/github";
+import { GitFork } from "lucide-react";
 import { RunList } from "@/components/run-list";
 import { TaskForm } from "@/components/task-form";
 import { follow } from "@/lib/stream";
@@ -57,6 +59,7 @@ const nav = [
   ["Dashboard", LayoutDashboard],
   ["Run history", History],
   ["Approvals", GitPullRequest],
+  ["GitHub", GitFork],
   ["Model settings", Settings2],
 ] as const;
 type Page = (typeof nav)[number][0];
@@ -411,7 +414,7 @@ export default function Dashboard() {
                   <ChevronDown size={13} />
                 </div>
               )}
-              {page !== "Model settings" && (
+              {page !== "GitHub" && page !== "Model settings" && (
                 <Button
                   className="primary"
                   onClick={() => {
@@ -458,7 +461,17 @@ export default function Dashboard() {
                   }
                 />
               )}
-              {page === "Model settings" ? (
+              {page === "GitHub" ? (
+                <GitHub
+                  data={data}
+                  key={String(sample) + String(data.session.reviewer)}
+                  submitted={(id) => {
+                    jump("Dashboard");
+                    select(id);
+                    update();
+                  }}
+                />
+              ) : page === "Model settings" ? (
                 <section className="panel settings">
                   <h2>Default model</h2>
                   <p>

@@ -61,6 +61,16 @@ class Journal:
             )
         self.seq += 1
 
+    def verified(self, run_id: str) -> dict[str, Any]:
+        """Read a terminal result without issuing a resumable journal handle."""
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute(
+                "SELECT state FROM runs WHERE id=? AND status='verified'", (run_id,)
+            ).fetchone()
+            if not row:
+                raise ValueError("No verified result")
+            return dict(json.loads(row[0]))
+
     def record(self, run_id: str) -> dict[str, Any] | None:
         with closing(sqlite3.connect(self.path)) as db:
             db.row_factory = sqlite3.Row

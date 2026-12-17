@@ -1,6 +1,36 @@
 {
   "components": {
     "schemas": {
+      "Approval": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "publish",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "fingerprint": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run",
+          "fingerprint",
+          "decision"
+        ],
+        "title": "Approval",
+        "type": "object"
+      },
       "Event": {
         "properties": {
           "at": {
@@ -28,6 +58,58 @@
           "metadata"
         ],
         "title": "Event",
+        "type": "object"
+      },
+      "Issue": {
+        "additionalProperties": false,
+        "properties": {
+          "fingerprint": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "mode": {
+            "default": "inspect",
+            "enum": [
+              "inspect",
+              "repair"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "number": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
+            "title": "Number",
+            "type": "integer"
+          },
+          "repo": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$",
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "fingerprint"
+        ],
+        "title": "Issue",
+        "type": "object"
+      },
+      "Prepare": {
+        "additionalProperties": false,
+        "properties": {
+          "run": {
+            "pattern": "^[a-f0-9]{32}$",
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "Prepare",
         "type": "object"
       },
       "Proposal": {
@@ -126,6 +208,21 @@
         "title": "Status",
         "type": "object"
       },
+      "Target": {
+        "additionalProperties": false,
+        "properties": {
+          "repo": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$",
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo"
+        ],
+        "title": "Target",
+        "type": "object"
+      },
       "Task": {
         "additionalProperties": false,
         "properties": {
@@ -134,7 +231,8 @@
               "find",
               "inspect",
               "demo",
-              "fix-shipping"
+              "fix-shipping",
+              "repair"
             ],
             "title": "Kind",
             "type": "string"
@@ -184,10 +282,346 @@
   "info": {
     "description": "Single trusted operator. Repository aliases only. Reviewer required for approvals and model changes.",
     "title": "ForgeAI local control API",
-    "version": "3A"
+    "version": "4"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/github/clone": {
+      "post": {
+        "description": "Clone an allowed default branch locally and list open issues.",
+        "operationId": "clone_github_clone_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Target"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Clone Github Clone Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Clone",
+        "tags": [
+          "GitHub"
+        ]
+      }
+    },
+    "/github/prepare": {
+      "post": {
+        "description": "Generate a local commit and expiring review plan. No remote writes.",
+        "operationId": "prepare_github_prepare_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Prepare"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Prepare Github Prepare Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Prepare",
+        "tags": [
+          "GitHub"
+        ]
+      }
+    },
+    "/github/publications": {
+      "get": {
+        "description": "Recent publication attempts, including uncertain outcomes after disconnection.",
+        "operationId": "publications_github_publications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Publications Github Publications Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Publications",
+        "tags": [
+          "GitHub"
+        ]
+      }
+    },
+    "/github/repositories": {
+      "get": {
+        "operationId": "discover_github_repositories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Discover Github Repositories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Discover",
+        "tags": [
+          "GitHub"
+        ]
+      }
+    },
+    "/github/review": {
+      "post": {
+        "description": "Single-use approval for one new branch and one draft pull request.",
+        "operationId": "review_github_review_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Approval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Review Github Review Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Review",
+        "tags": [
+          "GitHub"
+        ]
+      }
+    },
+    "/github/tasks": {
+      "post": {
+        "description": "Submit an issue to the existing bounded local worker.",
+        "operationId": "convert_github_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Issue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Convert Github Tasks Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Convert",
+        "tags": [
+          "GitHub"
+        ]
+      }
+    },
     "/models": {
       "get": {
         "description": "Read the persisted local default. See the Settings enum for permitted IDs.",

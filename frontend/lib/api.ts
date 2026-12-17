@@ -20,7 +20,7 @@ export type Audit = {
   event: string;
   at: number;
   metadata: {
-    kind?: Kind;
+    kind?: Kind | "repair";
     repository?: string;
     model?: Model;
     action?: string;
@@ -66,7 +66,7 @@ const errors: Record<number, string> = {
   422: "Check the request fields and remove sensitive text.",
   429: "Queue full. Wait for a slot to open.",
 };
-async function request<T>(
+export async function request<T>(
   path: string,
   method = "GET",
   data?: unknown,
@@ -111,7 +111,14 @@ export const kindTitles: Record<Kind, string> = {
 };
 export function title(r: Run, d?: Details) {
   const k = d?.events[0]?.metadata.kind;
-  return d?.title ?? (k ? kindTitles[k] : "Run " + r.id.slice(0, 8));
+  return (
+    d?.title ??
+    (k === "repair"
+      ? "Repair GitHub issue"
+      : k
+        ? kindTitles[k]
+        : "Run " + r.id.slice(0, 8))
+  );
 }
 export function stats(runs: Run[]) {
   const ended = runs.filter(

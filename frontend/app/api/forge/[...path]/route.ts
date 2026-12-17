@@ -65,7 +65,9 @@ async function handle(
       redirect: "error",
       signal: AbortSignal.any([
         req.signal,
-        AbortSignal.timeout(stream ? 60000 : 8000),
+        AbortSignal.timeout(
+          path.startsWith("github/") ? 150000 : stream ? 60000 : 8000,
+        ),
       ]),
     });
     if (!res.ok) return reply(res.status);

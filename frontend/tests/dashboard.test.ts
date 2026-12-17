@@ -171,3 +171,13 @@ test("disconnected stream resumes from last complete id and discards repeats", a
   assert.deepEqual(cursors, ["4", "9"]);
   assert.equal(updates, 3); // One unique event plus two EOF reconciliations.
 });
+
+test("GitHub gateway separates read and publication roles", () => {
+  assert.equal(scope("GET", "github/repositories"), "operator");
+  for (const action of ["clone", "tasks"])
+    assert.equal(scope("POST", "github/" + action), "operator");
+  for (const action of ["prepare", "review"])
+    assert.equal(scope("POST", "github/" + action), "reviewer");
+  for (const action of ["push", "merge", "review/extra", "../review"])
+    assert.equal(scope("POST", "github/" + action), null);
+});
