@@ -11,7 +11,10 @@ flowchart LR
     G -->|Create only| P[Branch and draft PR]
     Q --> R[Single or sequential agents]
     R <--> O[Local Ollama]
-    R --> T[Validated tools]
+    R --> C[Multi-file function plan]
+    C --> H[Signature and revision checks]
+    H --> T[Validated tools]
+    R --> T
     T --> I[Tree-sitter and optional local retrieval]
     T --> W[Disposable overlay]
     W --> D[Restricted Linux container]
@@ -29,8 +32,10 @@ sequenceDiagram
     participant Reviewer
     participant Docker
     participant GitHub
-    Worker->>Reviewer: Exact edit and fingerprint
-    Reviewer-->>Worker: Approve this revision
+    loop Each proposed edit with review enabled
+        Worker->>Reviewer: Exact edit and fingerprint
+        Reviewer-->>Worker: Approve this revision
+    end
     Worker->>Docker: Public tests on overlay
     Docker-->>Worker: Bounded results
     Worker->>Docker: Fresh source plus independent case inputs
@@ -59,8 +64,14 @@ Tree-sitter indexes eligible Python definitions, identifier occurrences and
 imports. The read-only index caches per-file results by content hash. Coding
 tools rebuild their in-memory index after an edit on the next lookup.
 
-## Later boundaries
+## Deployment boundaries
 
-Keep domain decisions independent of provider, transport and storage. FastAPI and the CLI submit tasks to the same runtime. Stream sanitized events to a Next.js dashboard. PostgreSQL owns durable runs, Redis coordinates workers and Qdrant indexes repository-scoped chunks alongside lexical and Tree-sitter symbol search. A separate GitHub adapter publishes approved patches. Specialists reuse the same runtime and exchange evidence through a coordinator. Introduce these boundaries as actual use cases arrive.
+The CLI and FastAPI share a Python runtime. The native service runs
+one worker with SQLite persistence. Sequential roles share the same
+execution budget. Local hybrid search optionally uses embedded Qdrant.
+PostgreSQL and Redis are not required. For local correcting runs with
+multiple source files, the coordinator groups replacements by file,
+checks projected interfaces and binds each pending patch to its expected
+snapshot. See [multi-file limits](multifile.md).
 
 See [decisions](decisions.md), [roadmap](roadmap.md) and [threat model](threat-model.md).

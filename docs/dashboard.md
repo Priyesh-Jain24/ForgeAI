@@ -13,6 +13,15 @@ npm.cmd start
 Open [the local dashboard](http://127.0.0.1:3000). Without
 `FORGEAI_API_TOKEN` it shows labeled sample data. Stop with Ctrl+C.
 
+## Preview screenshots
+
+[Desktop](dashboard-desktop.png) and [mobile](dashboard-mobile.png)
+show the sample dashboard. The success rate and run history are fictional.
+To reproduce both from the built frontend directory with Chrome installed,
+set `$env:CAPTURE='1'` and run `npm.cmd run test:browser`. The preview
+captures go to `../.tools/`. The local browser suite also requires the
+Python setup in the [README](../README.md).
+
 ## Connect to FastAPI
 
 From the project root, run the [API development session](api.md#start-a-development-session)

@@ -17,3 +17,28 @@ frontend/node_modules/
 frontend/.next/
 frontend/*.tsbuildinfo
 frontend/next-env.d.ts
+
+# Local credentials and key material
+.secrets/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+.netrc
+.npmrc
+
+# Private run state, journal sidecars and local diagnostic output
+*.sqlite
+*.sqlite3
+*.db
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+logs/
+*.log
+*.log.*
+*.jsonl
+!docs/*.jsonl
+!benchmarks/*.jsonl

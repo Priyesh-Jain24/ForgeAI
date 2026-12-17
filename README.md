@@ -1,9 +1,58 @@
 # ForgeAI
 
-**[Phase 7A · Multi-file coding](docs/multifile.md)** · [V1 validation](docs/validation.md). ForgeAI provides a [Next.js workspace](docs/dashboard.md),
-FastAPI service and Python CLI for repository inspection and isolated coding trials. Qwen3 4B
-is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
-for validation results, known limitations and next steps.
+A local-first coding agent that inspects Python repositories, plans
+coordinated edits, runs tests in restricted Docker containers and checks
+results against independent examples. A reviewer can approve individual
+edits and separately authorize a GitHub draft pull request.
+
+[Architecture](docs/architecture.md) · [Dashboard](docs/dashboard.md) ·
+[Benchmarks](docs/multifile.md) · [Security boundaries](docs/threat-model.md)
+
+![ForgeAI preview showing a failed test, shipping fix and approval controls](docs/dashboard-desktop.png)
+
+*Preview data, including the 91% card, is illustrative.*
+[Mobile screenshot](docs/dashboard-mobile.png)
+
+## Try it without credentials
+
+Use PowerShell in the trusted checkout with uv and Python 3.12.
+For project-local uv, follow [Windows setup](#windows-powershell-setup)
+instead and start with the inspection command.
+
+```powershell
+uv sync --locked --python 3.12
+.\.venv\Scripts\forgeai.exe inspect examples/shipping --find "def fee"
+```
+
+Expect a citation to shipping.py line 1. For the repair demo start
+Docker in Linux mode, then run
+
+```powershell
+docker pull python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+.\.venv\Scripts\forgeai.exe demo examples/shipping
+```
+
+The scripted provider first tries the wrong boundary. Look for test
+exit codes 1 then 0, independent verification, a verified outcome and
+an intact original. Docker executes real tests. Neither demo uses a model.
+For the UI alone, follow the [preview instructions](docs/dashboard.md).
+
+## How well does it work?
+
+On 20 previously unseen synthetic Python tasks, each strategy ran once
+per task with local Qwen3 4B. Blocked runs count against success.
+
+| Strategy | Verified | Total tokens | Mean time | Regressions |
+| --- | ---: | ---: | ---: | ---: |
+| Single agent | 10/20 | 21,258 | 15.87 s | 1 |
+| Sequential team | 9/20 | 37,309 | 23.45 s | 3 |
+
+The single agent remains the default. Repeated invalid plans were the
+largest failure category. These small tasks cannot establish reliability
+on large projects. Coordinated edits cover undecorated top-level functions.
+Dynamic calls and relative imports can escape static checks. Review every
+patch. See the [protocol and raw evidence](docs/multifile.md) and
+[V1 validation](docs/validation.md).
 
 ## Start here
 
@@ -11,8 +60,9 @@ ForgeAI is for one trusted operator. Keep both services on loopback. Use
 the native setup for coding, Docker verification, local models and GitHub.
 The restricted Compose deployment below supports offline literal search.
 
-1. Install Git, Python 3.12 via uv, Node 22 and Docker with Linux containers.
+1. Install Git, Python 3.12 via uv, Node 22, Ollama for local models and Docker with Linux containers.
    Use the [Windows setup](#windows-powershell-setup) if uv is not on PATH.
+   For local uv, replace the first command with `& $uv sync --locked --extra live`.
    Run the following from the trusted project root before loading credentials.
 
 ```powershell
@@ -279,6 +329,9 @@ $uv = '.\.tools\uv\bin\uv.exe'
 Keep .tools and .venv together in this checkout. Recreate both after moving the repository.
 
 ## Verify
+
+Use the Windows setup above or set `$uv = 'uv'` if installed on PATH.
+Set `$env:FORGEAI_DOCKER_TESTS='1'` after pulling the pinned image for Docker tests.
 
 ```powershell
 & $uv lock --check --offline
