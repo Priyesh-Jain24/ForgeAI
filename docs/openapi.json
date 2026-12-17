@@ -106,6 +106,29 @@
         "title": "Issue",
         "type": "object"
       },
+      "PatchRecord": {
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "patch": {
+            "title": "Patch",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "hash",
+          "patch"
+        ],
+        "title": "PatchRecord",
+        "type": "object"
+      },
       "Prepare": {
         "additionalProperties": false,
         "properties": {
@@ -300,7 +323,7 @@
   "info": {
     "description": "Single trusted operator. Repository aliases only. Reviewer required for approvals and model changes.",
     "title": "ForgeAI local control API",
-    "version": "5"
+    "version": "6"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -638,6 +661,55 @@
         "tags": [
           "GitHub"
         ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Authenticated API and SQLite readiness. No provider calls.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health"
       }
     },
     "/models": {
@@ -1070,6 +1142,67 @@
           }
         ],
         "summary": "Cancel"
+      }
+    },
+    "/runs/{rid}/diffs": {
+      "get": {
+        "description": "Reviewer-only cumulative patches, verified against the event journal.",
+        "operationId": "diffs_runs__rid__diffs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{32}$",
+              "title": "Rid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PatchRecord"
+                  },
+                  "title": "Response Diffs Runs  Rid  Diffs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Bearer token required"
+          },
+          "403": {
+            "description": "Reviewer required"
+          },
+          "404": {
+            "description": "Unknown alias or run"
+          },
+          "409": {
+            "description": "State conflict or disabled inference"
+          },
+          "413": {
+            "description": "Missing content length or body over 8192 bytes"
+          },
+          "422": {
+            "description": "Invalid request"
+          },
+          "429": {
+            "description": "Queue full"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Diffs"
       }
     },
     "/runs/{rid}/events": {

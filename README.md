@@ -1,9 +1,63 @@
 # ForgeAI
 
-**Phase 5 · [Sequential orchestration](docs/orchestration.md).** ForgeAI provides a [Next.js workspace](docs/dashboard.md),
+**Phase 6 · [Hardening and validation](docs/validation.md).** ForgeAI provides a [Next.js workspace](docs/dashboard.md),
 FastAPI service and Python CLI for repository inspection and isolated coding trials. Qwen3 4B
 is the configurable default. See the [roadmap and handoff](docs/roadmap.md)
 for validation results, known limitations and next steps.
+
+## Start here
+
+ForgeAI is for one trusted operator. Keep both services on loopback. Use
+the native setup for coding, Docker verification, local models and GitHub.
+The restricted Compose deployment below supports offline literal search.
+
+1. Install Git, Python 3.12 via uv, Node 22 and Docker with Linux containers.
+   Use the [Windows setup](#windows-powershell-setup) if uv is not on PATH.
+   Run the following from the trusted project root before loading credentials.
+
+```powershell
+uv sync --locked --extra live
+docker pull python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7
+ollama pull qwen3:4b
+Push-Location frontend
+npm.cmd ci --ignore-scripts
+npm.cmd run build
+Pop-Location
+```
+
+2. Follow [Start a development session](docs/api.md#start-a-development-session)
+   in PowerShell. Set `FORGEAI_LIVE_ENABLED` to `1` before launching the API
+   for local inference. Leave it off for offline work. Never pass a provider
+   credential to the frontend. Use separate server environments for GitHub.
+3. Start the [dashboard](docs/dashboard.md) with `npm.cmd --prefix frontend start`.
+   Open [ForgeAI](http://127.0.0.1:3000). Search for `def fee` in shipping.
+   For coding, select a strategy and enable the reviewer session only on
+   a trusted machine. Review each edit. A separate approval publishes a
+   GitHub draft. No automatic merge is available.
+4. Use [the authenticated health check](docs/validation.md) and
+   [architecture diagrams](docs/architecture.md) when diagnosing failures.
+   See [the comparison](docs/validation.md#multi-file-evaluation) before choosing
+   [sequential orchestration](docs/orchestration.md).
+
+## Restricted Docker Compose deployment
+
+Use Docker Compose v2.30+ with file-backed secrets. Run in a fresh
+PowerShell session after installing Python dependencies. Use a secret
+manager for durable credentials. The commands generate temporary tokens.
+
+```powershell
+.\.venv\Scripts\python.exe -I tools/create_compose_secrets.py
+docker compose config --quiet
+docker compose up --build --wait
+docker compose ps
+# When finished
+docker compose down
+```
+
+Open port 3000 on 127.0.0.1. Only the operator credential reaches Next.
+The internal API has no Docker socket, external network or live inference.
+Its journal persists in a private volume. Keep this stack off public
+networks. Use the native deployment for the full workflow.
 
 ## Local API
 

@@ -1,0 +1,64 @@
+name: forgeai
+x-policy: &policy
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,nosuid,noexec,nodev,size=64m"]
+  pids_limit: 96
+  cpus: 1
+  mem_limit: 768m
+  init: true
+services:
+  api:
+    <<: *policy
+    build:
+      context: .
+      target: api
+    networks: [backend]
+    secrets: [operator, reviewer]
+    volumes: ["journal:/app/.forgeai"]
+    environment:
+      FORGEAI_LIVE_ENABLED: "0"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -I
+        - -c
+        - |
+          import urllib.request as u
+          r=u.Request("http://127.0.0.1:8000/health",headers={"Authorization":"Bearer "+open("/run/secrets/operator").read().strip()})
+          u.urlopen(r,timeout=3).close()
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+  web:
+    <<: *policy
+    build:
+      context: .
+      target: web
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend, edge]
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      FORGEAI_COMPOSE: "1"
+    secrets: [operator]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+networks:
+  backend:
+    internal: true
+  edge: {}
+volumes:
+  journal: {}
+secrets:
+  operator:
+    file: ${FORGEAI_SECRET_DIR:-./.forgeai/compose}/operator
+  reviewer:
+    file: ${FORGEAI_SECRET_DIR:-./.forgeai/compose}/reviewer

@@ -1,7 +1,9 @@
 """Single-use Linux test processes. Only a fixed Docker command reaches the host."""
 
 import json
+import os
 import subprocess
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +15,7 @@ from .workspace import allowed
 IMAGE = "python@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7"
 BOOT = """
 import os,sys,json,pathlib,unittest,importlib
+print("forgeai-ready",file=sys.stderr,flush=True)
 files,oracle=json.load(sys.stdin)
 os.environ.clear()
 for name,text in files.items():
@@ -48,10 +51,37 @@ def drain(pipe: IO[bytes]) -> str:
     return data.decode(errors="replace")
 
 
-def execute(files: dict[str, str], timeout: float, oracle: Oracle | None = None) -> Execution:
+def execute(
+    files: dict[str, str],
+    timeout: float,
+    oracle: Oracle | None = None,
+    *,
+    deadline: float | None = None,
+) -> Execution:
     if not files or not all(map(allowed, files)) or timeout <= 0:
         raise ValueError("Invalid execution request")
     payload = json.dumps([files, oracle]).encode()
+    if len(payload) > 4 * 1024 * 1024:
+        raise ValueError("Oversized sandbox input")
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k.upper()
+        in {
+            "PATH",
+            "SYSTEMROOT",
+            "TEMP",
+            "TMP",
+            "HOME",
+            "USERPROFILE",
+            "LOCALAPPDATA",
+            "APPDATA",
+            "PROGRAMDATA",
+            "PROGRAMFILES",
+            "WINDIR",
+            "XDG_RUNTIME_DIR",
+        }
+    }
     name = "forgeai-" + uuid.uuid4().hex
     args = [
         "docker",
@@ -71,6 +101,7 @@ def execute(files: dict[str, str], timeout: float, oracle: Oracle | None = None)
         "--memory-swap=256m",
         "--pids-limit=32",
         "--log-driver=none",
+        "--ulimit=nofile=256:256",
         "--tmpfs=/work:rw,noexec,nosuid,nodev,size=16m,mode=1777",
         "--workdir=/work",
     ]
@@ -78,23 +109,44 @@ def execute(files: dict[str, str], timeout: float, oracle: Oracle | None = None)
         args.extend(["--env", key + "=", "--env", key.lower() + "="])
     args.extend([IMAGE, "python", "-ISB", "-c", BOOT])
     start = time.monotonic()
+    ready = threading.Event()
+
+    def errors(pipe: IO[bytes]) -> str:
+        marker = pipe.readline(256)
+        if marker == b"forgeai-ready\n":
+            ready.set()
+            return drain(pipe)
+        return (marker.decode(errors="replace") + drain(pipe))[:8192]
+
     with (
         subprocess.Popen(
-            args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            args, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         ) as proc,
         ThreadPoolExecutor(3) as pool,
     ):
         assert proc.stdout and proc.stderr and proc.stdin
         out = pool.submit(drain, proc.stdout)
-        err = pool.submit(drain, proc.stderr)
+        err = pool.submit(errors, proc.stderr)
 
         def send(stream: IO[bytes]) -> None:
             with stream:
                 stream.write(payload)
 
-        pool.submit(send, proc.stdin)
         try:
-            code = proc.wait(timeout=timeout)
+            # Cold starts get bounded headroom only while no source has been sent.
+            end = deadline if deadline is not None else start + timeout
+            startup = min(end, start + max(30, timeout))
+            while not ready.wait(0.05):
+                if proc.poll() is not None:
+                    raise RuntimeError("Sandbox startup failed")
+                if time.monotonic() >= startup:
+                    raise subprocess.TimeoutExpired("docker", timeout)
+            remaining = min(timeout, end - time.monotonic())
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired("docker", timeout)
+            writer = pool.submit(send, proc.stdin)
+            code = proc.wait(timeout=remaining)
+            writer.result()
         except (subprocess.TimeoutExpired, KeyboardInterrupt) as exc:
             proc.kill()
             proc.wait(timeout=3)
@@ -102,7 +154,7 @@ def execute(files: dict[str, str], timeout: float, oracle: Oracle | None = None)
                 time.sleep(delay)
                 try:
                     removed = subprocess.run(
-                        ["docker", "rm", "-f", name], timeout=5, capture_output=True
+                        ["docker", "rm", "-f", name], timeout=3, capture_output=True, env=env
                     )
                     if removed.returncode == 0:
                         break

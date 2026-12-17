@@ -51,7 +51,8 @@ async function handle(
       return reply(415);
   }
   try {
-    const res = await fetch("http://127.0.0.1:" + port + "/" + path, {
+    const host = process.env.FORGEAI_COMPOSE === "1" ? "api" : "127.0.0.1";
+    const res = await fetch("http://" + host + ":" + port + "/" + path, {
       method: req.method,
       body,
       headers: {

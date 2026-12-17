@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sqlite3
+import ssl
 import subprocess
 import threading
 import time
@@ -14,11 +15,13 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any, Literal
 
+import certifi
 from fastapi import APIRouter, HTTPException
 from pydantic import Field
 
+from .inspection import sensitive
 from .journal import digest
-from .service import Conflict, Service, Strict, Task, sensitive
+from .service import Conflict, Service, Strict, Task
 from .workspace import Workspace, allowed, protected
 
 REPO = r"^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$"
@@ -128,13 +131,36 @@ def transport(folder: Path, repo: str, base: str, branch: str = "", commit: str 
         )
 
 
+class RulesUnavailable(Conflict):
+    """GitHub explicitly reports the private plan lacks branch rules."""
+
+
+def check_rules(repo: str, branch: str) -> None:
+    prefix = "/repos/" + repo
+    try:
+        require(request(prefix + "/rules/branches/" + branch) == [])
+    except RulesUnavailable:
+        require(os.getenv("FORGEAI_GITHUB_FREE_PRIVATE_REPO") == repo)
+        info = request(prefix)
+        require(info["private"] is True and info["full_name"] == repo)
+        base = request(prefix + "/branches/" + info["default_branch"])
+        require(base["protected"] is False)
+    require(request(prefix + "/git/matching-refs/heads/" + branch) == [])
+
+
 def request(path: str, body: dict[str, Any] | None = None) -> Any:
     require(
         re.fullmatch(
             r"(?:github_pat_|ghs_)[a-zA-Z0-9_]+", os.getenv("FORGEAI_GITHUB_TOKEN", "")
         )
     )
-    with closing(http.client.HTTPSConnection("api.github.com", timeout=12)) as client:
+    with closing(
+        http.client.HTTPSConnection(
+            "api.github.com",
+            timeout=12,
+            context=ssl.create_default_context(cafile=certifi.where()),
+        )
+    ) as client:
         client.request(
             "POST" if body else "GET",
             path,
@@ -147,6 +173,12 @@ def request(path: str, body: dict[str, Any] | None = None) -> Any:
             },
         )
         response = client.getresponse()
+        if response.status == 403 and body is None and "/rules/branches/" in path:
+            message = json.loads(response.read(4096)).get("message")
+            if message == (
+                "Upgrade to GitHub Pro or make this repository public to enable this feature."
+            ):
+                raise RulesUnavailable
         require(response.status == (201 if body else 200))
         raw = response.read(2_000_001)
         require(len(raw) <= 2_000_000)
@@ -370,8 +402,7 @@ class Hub:
         require(all(plan[k] == v for k, v in current.items()) and branch != current["base"])
         prefix = "/repos/" + repo
         # Refuse even non-blocking branch rules. Missing permissions fail closed.
-        require(request(prefix + "/rules/branches/" + branch) == [])
-        require(request(prefix + "/git/matching-refs/heads/" + branch) == [])
+        check_rules(repo, branch)
         folder = self.home / plan["alias"] / "objects.git"
         self.service.validate(folder)
         require(

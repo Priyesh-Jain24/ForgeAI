@@ -76,3 +76,21 @@ def test_invalid_config(monkeypatch: pytest.MonkeyPatch) -> None:
     for model in ("openai/test", "ollama_chat/a-cloud", "other/test"):
         with pytest.raises(ValueError):
             Live(model, "fix", rate=10, max_usd=1)
+
+
+def test_patch_schema_requires_read_implementation() -> None:
+    import json
+
+    from forgeai.live import context
+
+    history = [
+        dict(action="read_file", arguments=dict(path="rates.py"), result=["def f():..."]),
+        dict(action="run_tests", result=dict(code=1, stderr="fail")),
+    ]
+    _, schema = context(json.dumps(history), True, ("rates.py", "checkout.py", "test_rates.py"))
+    patches = [
+        c["properties"]["path"]["enum"]
+        for c in schema["oneOf"]
+        if c["properties"]["action"]["enum"] == ["apply_patch"]
+    ]
+    assert patches == [["rates.py"]]

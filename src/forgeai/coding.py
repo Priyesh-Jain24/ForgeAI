@@ -100,8 +100,11 @@ def run(
     except (OSError, ValueError):
         return Report("blocked", "Cannot snapshot tree", [], "", False)
 
+    from .live import Live
     from .team import Shared, Team
 
+    if isinstance(decide, Live):
+        decide.source_paths = tuple(sorted(ws.files))
     team = decide if isinstance(decide, Team) else None
     if team:
         if mode != "correcting":
@@ -203,6 +206,15 @@ def run(
             if team:
                 data["agent"] = team.role
                 data["handoffs"] = len(state.get("team", {}).get("transfers", []))
+            if event == "tool_finished" and data.get("action") in (
+                "apply_patch",
+                "create_file",
+            ):
+                from .inspection import sensitive
+
+                diff = ws.diff()
+                if len(diff.encode()) <= 262144 and not sensitive(diff):
+                    data["_patch"] = diff
             journal.save(event, status, attempts=attempts, revision=revision, **data)
 
     def finish(status: str, reason: str) -> Report:
@@ -415,7 +427,7 @@ def run(
                 from .resources import before_docker
 
                 before_docker()
-                test = execute(ws.files.copy(), remaining())
+                test = execute(ws.files.copy(), remaining(), deadline=deadline)
                 state.pop("test_key")
                 state["testing"] = False
                 result = asdict(test)
@@ -431,7 +443,7 @@ def run(
                     from .resources import before_docker
 
                     before_docker()
-                    check = execute(candidate, remaining(), grading.inputs)
+                    check = execute(candidate, remaining(), grading.inputs, deadline=deadline)
                     valid = False
                     if check.code == 0 and grading.expected and len(check.stdout) < 8192:
                         try:

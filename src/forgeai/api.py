@@ -2,9 +2,11 @@
 
 import asyncio
 import json
+import logging
 import os
 import re
 import secrets
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -39,6 +41,12 @@ class Event(BaseModel):
     at: float
     event: str
     metadata: dict[str, Any]
+
+
+class PatchRecord(BaseModel):
+    revision: int
+    hash: str
+    patch: str
 
 
 class Proposal(BaseModel):
@@ -100,7 +108,7 @@ def create_app(
     restricted = [Depends(review_only)]
     app = FastAPI(
         title="ForgeAI local control API",
-        version="5",
+        version="6",
         lifespan=lifespan,
         description=(
             "Single trusted operator. Repository aliases only. "
@@ -124,6 +132,9 @@ def create_app(
     async def limits(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        started = time.monotonic()
+        if len(request.headers.getlist("authorization")) > 1:
+            return JSONResponse({"detail": "Ambiguous authorization"}, 401)
         if request.method in {"POST", "PUT"}:
             size = request.headers.get("content-length", "")
             if (
@@ -133,7 +144,21 @@ def create_app(
             ):
                 return JSONResponse({"detail": "Bounded content length required"}, 413)
         response = await call_next(request)
+        logging.getLogger("uvicorn.error").info(
+            json.dumps(
+                dict(
+                    event="api_response",
+                    method=request.method
+                    if request.method in ("GET", "PUT", "POST")
+                    else "other",
+                    route=getattr(request.scope.get("route"), "path", "unknown"),
+                    status=response.status_code,
+                    headers_ms=round(1000 * (time.monotonic() - started), 2),
+                )
+            )
+        )
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -155,6 +180,17 @@ def create_app(
 
     for error in (Missing, Busy, Conflict):
         app.add_exception_handler(error, failure)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        """Authenticated API and SQLite readiness. No provider calls."""
+        service.settings()
+        return {"status": "ok", "storage": "ready"}
+
+    @app.get("/runs/{rid}/diffs", dependencies=restricted, response_model=list[PatchRecord])
+    def diffs(rid: RunID) -> list[dict[str, Any]]:
+        """Reviewer-only cumulative patches, verified against the event journal."""
+        return service.diffs(rid)
 
     @app.get("/repositories")
     def repositories() -> list[str]:

@@ -1,5 +1,7 @@
 // Only these operations may carry the dashboard's server-side credentials.
 export function scope(method: string, path: string) {
+  if (method === "GET" && /^runs\/[a-f0-9]{32}\/diffs$/.test(path))
+    return "reviewer";
   if (method === "GET" && path === "github/publications") return "reviewer";
   if (method === "GET" && path === "github/repositories") return "operator";
   if (method === "POST" && ["github/clone", "github/tasks"].includes(path))

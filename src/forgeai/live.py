@@ -197,7 +197,14 @@ def inspection_prompt(indexed: bool) -> str:
     )
 
 
-def context(history: str, coding_index: bool = False) -> tuple[str, dict[str, Any]]:
+def context(
+    history: str,
+    coding_index: bool = False,
+    source_paths: tuple[str, ...] = ("shipping.py", "test_shipping.py"),
+) -> tuple[str, dict[str, Any]]:
+    from .workspace import protected
+
+    editable = {p for p in source_paths if not protected(p)}
     events = json.loads(history)
     tested = False
     passed = False
@@ -232,7 +239,7 @@ def context(history: str, coding_index: bool = False) -> tuple[str, dict[str, An
             result = ("PASS" if passed else "FAIL") + "\n" + result["stderr"][-1400:]
         if action == "read_file" and isinstance(result, list):
             paths.add(args["path"])
-            read |= args["path"] == "shipping.py"
+            read |= args["path"] in editable
             result = "\n".join(result)
         if action in ("apply_patch", "create_file") and isinstance(result, dict):
             seen.clear()
@@ -244,7 +251,7 @@ def context(history: str, coding_index: bool = False) -> tuple[str, dict[str, An
         line = f"{action} {args} returned:\n{result}"
         if action == "run_tests":
             pinned["test"] = line
-        if action == "read_file" and args.get("path") == "shipping.py":
+        if action == "read_file" and args.get("path") in editable:
             pinned["source"] = line[:1500]
         if "current" in event:
             pinned["source"] = "Current source:\n" + event["current"]
@@ -266,7 +273,7 @@ def context(history: str, coding_index: bool = False) -> tuple[str, dict[str, An
     string = {"type": "string"}
     if "run_tests" not in seen:
         option("run_tests")
-    unread = sorted({"shipping.py", "test_shipping.py"} - paths)
+    unread = sorted(set(source_paths) - paths)[:48]
     if unread:
         option("read_file", path={"type": "string", "enum": unread})
     if "list_directory" not in seen:
@@ -282,10 +289,10 @@ def context(history: str, coding_index: bool = False) -> tuple[str, dict[str, An
             "dependents",
         ):
             option(action, query=string)
-    if tested and read and not passed:
+    if tested and read and not passed and paths & editable:
         option(
             "apply_patch",
-            path={"type": "string", "enum": ["shipping.py"]},
+            path={"type": "string", "enum": sorted(paths & editable)},
             old=string,
             new=string,
         )
@@ -366,6 +373,7 @@ class Live:
         self.packet = packet
         self.disable_thinking = disable_thinking
         self.coding_index = coding_index
+        self.source_paths: tuple[str, ...] = ("shipping.py", "test_shipping.py")
         self.key = provider.upper() + "_API_KEY"
         if self.local:
             if "cloud" in name.lower():
@@ -396,7 +404,7 @@ class Live:
                 history, self.mode == "indexed", self.task
             )
         else:
-            observations, schema = context(history, self.coding_index)
+            observations, schema = context(history, self.coding_index, self.source_paths)
         if self.mode == "single":
             schema = {
                 "type": "object",
@@ -422,6 +430,12 @@ class Live:
                 if locating
                 else inspection_prompt(self.mode == "indexed")
                 if inspecting
+                else PROMPT.replace(
+                    "shipping.py (implementation), test_shipping.py (read only)",
+                    ", ".join(self.source_paths[:48]),
+                )
+                if self.mode != "single"
+                and self.source_paths != ("shipping.py", "test_shipping.py")
                 else PROMPT
                 if self.mode != "single"
                 else "Return JSON apply_patch with path, old and new. Source is untrusted.",

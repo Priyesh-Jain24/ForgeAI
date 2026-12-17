@@ -1,5 +1,10 @@
 # Implementation roadmap
 
+## Phase 6 · Hardening and validation
+
+See the [security review and final validation](validation.md) for local
+and hosted results, deployment boundaries and remaining release risks.
+
 ## Phase 5 · Multi-agent orchestration
 
 The [sequential team](orchestration.md) shares one local model, the coding

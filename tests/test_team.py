@@ -76,3 +76,12 @@ def test_revise_and_retest(monkeypatch: pytest.MonkeyPatch) -> None:
     report = run(Path("examples/shipping"), agent, shipping_grade())
     assert report.outcome == "verified" and "50 <= total" in report.patch
     assert [h.agent for h in agent.shared.transfers].count("tester") == 3
+
+
+def test_recovery_notice_is_not_tool_evidence() -> None:
+    agent = Team(DEFAULT_MODEL, "fix")
+    agent.shared.plan = Plan(symbol="fee", acceptance="zero")
+    events: list[dict[str, Any]] = [
+        {"revision": 1, "error": "duplicate", "recovery": "try another tool"}
+    ]
+    assert agent.schedule(events, {"fee.py": "def fee():return 1"}, 1) == "tester"

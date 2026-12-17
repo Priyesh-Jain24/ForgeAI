@@ -199,7 +199,7 @@ def test_auth_and_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
     class Fake:
         status = 302
 
-        def __init__(self, host: str, timeout: int) -> None:
+        def __init__(self, host: str, timeout: int, context: Any) -> None:
             assert host == "api.github.com" and 0 < timeout <= 15
 
         def request(
@@ -220,3 +220,30 @@ def test_auth_and_redirect(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("FORGEAI_GITHUB_TOKEN")
     with pytest.raises(service.Conflict):
         github.request("/repos/" + REPO)
+
+
+def test_free_exception_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    flags = {"private": True, "protected": False, "exists": False}
+
+    def request(path: str) -> Any:
+        if "/rules/" in path:
+            raise github.RulesUnavailable
+        if "/branches/" in path:
+            return dict(protected=flags["protected"])
+        if "matching-refs" in path:
+            return [1] if flags["exists"] else []
+        return dict(private=flags["private"], full_name=REPO, default_branch="main")
+
+    monkeypatch.setattr(github, "request", request)
+    monkeypatch.delenv("FORGEAI_GITHUB_FREE_PRIVATE_REPO", raising=False)
+    with pytest.raises(service.Conflict):
+        github.check_rules(REPO, "forgeai-new")
+    monkeypatch.setenv("FORGEAI_GITHUB_FREE_PRIVATE_REPO", REPO)
+    github.check_rules(REPO, "forgeai-new")
+    with pytest.raises(service.Conflict):
+        github.check_rules("other/repo", "forgeai-new")
+    for key in flags:
+        flags[key] = not flags[key]
+        with pytest.raises(service.Conflict):
+            github.check_rules(REPO, "forgeai-new")
+        flags[key] = not flags[key]

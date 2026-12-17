@@ -47,8 +47,9 @@ idle catch missed updates and submissions from other clients.
 The timer counts wall time including waits. Token and request counts use
 the most recent cumulative usage record. Interrupted calls can have
 unknown consumption. The diff shows the pending edit with
-snippet-relative line numbers. Historical runs expose metadata, not
-complete patches. Review applies to the disposable workspace only.
+snippet-relative line numbers. Reviewers can select **View historical diffs**
+in run details for eligible revisions recorded since Phase 6. Source text
+stays out of SSE. Edit review applies to the disposable workspace only.
 
 ## Checks
 

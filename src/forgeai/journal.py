@@ -31,6 +31,8 @@ class Journal:
             db.executescript("""
             CREATE TABLE IF NOT EXISTS runs(
                 id TEXT PRIMARY KEY, seq INTEGER, status TEXT, state TEXT, updated REAL);
+            CREATE TABLE IF NOT EXISTS patches(
+                id TEXT,revision INTEGER,hash TEXT,patch TEXT,PRIMARY KEY(id,revision));
             CREATE TABLE IF NOT EXISTS audit(
                 id TEXT, seq INTEGER, at REAL, event TEXT, metadata TEXT, PRIMARY KEY(id,seq));
             """)
@@ -44,6 +46,7 @@ class Journal:
 
     def save(self, event: str, status: str = "running", **metadata: object) -> None:
         now = time.time()
+        patch = metadata.pop("_patch", None)
         payload = json.dumps(self.state)
         with closing(sqlite3.connect(self.path)) as db, db:
             if not self.seq:
@@ -55,11 +58,25 @@ class Journal:
                 (status, payload, now, self.id, self.seq),
             ).rowcount:
                 raise ValueError("Stale run handle")
+            if isinstance(patch, str):
+                metadata["patch_hash"] = digest(patch)
+                db.execute(
+                    "INSERT INTO patches VALUES(?,?,?,?)",
+                    (self.id, metadata["revision"], metadata["patch_hash"], patch),
+                )
             db.execute(
                 "INSERT INTO audit VALUES(?,?,?,?,?)",
                 (self.id, self.seq + 1, now, event, json.dumps(metadata)),
             )
         self.seq += 1
+
+    def diffs(self, run_id: str) -> list[dict[str, Any]]:
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute(
+                "SELECT revision,hash,patch FROM patches WHERE id=? ORDER BY revision",
+                (run_id,),
+            )
+            return [dict(revision=r, hash=h, patch=p) for r, h, p in rows]
 
     def verified(self, run_id: str) -> dict[str, Any]:
         """Read a terminal result without issuing a resumable journal handle."""

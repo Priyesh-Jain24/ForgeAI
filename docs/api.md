@@ -66,11 +66,12 @@ stale approval or disabled inference returns 409. Queue saturation returns
   Its prompt accepts 1–1,200 printable characters. A completed inspection
   records a checked path and line, without returning raw generated prose.
 - `demo` uses the scripted shipping repair and takes no prompt.
-  `fix-shipping` takes a live repair prompt. Only the built-in `shipping`
-  alias has an independent evaluator. Both require the existing pinned
+  `fix-shipping` takes a live repair prompt. Other graded repairs enter
+  through GitHub issue intake. Both require the existing pinned
   Docker image and review on every edit. No changes reach the checkout.
-  A verified run records the patch hash. CLI output remains the way to
-  obtain a full patch.
+  A verified run records the patch hash. Reviewers can GET
+  `/runs/{rid}/diffs` to retrieve the archived cumulative revisions.
+  GET `/health` with either token checks API and SQLite readiness.
 - Set `FORGEAI_REPOSITORIES` before launch to a JSON object mapping aliases
   to absolute directories, e.g. `{"library":"C:/reviewed/library/src"}`.
   These additions are read-only. Only static, reviewed, secret-free trees

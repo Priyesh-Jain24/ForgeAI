@@ -48,6 +48,7 @@ import {
   type Task,
   type Workspace,
 } from "@/lib/api";
+import { PatchHistory } from "@/components/patch-history";
 import { GitHub } from "@/components/github";
 import { GitFork } from "lucide-react";
 import { RunList } from "@/components/run-list";
@@ -638,6 +639,9 @@ export default function Dashboard() {
             {modal === "history" && detail && chosen && (
               <>
                 <Badge status={chosen.status} />
+                {!sample && data?.session.reviewer && (
+                  <PatchHistory key={target} run={target} />
+                )}
                 <div className="logs">
                   {detail.events.map((e) => (
                     <div key={e.seq}>

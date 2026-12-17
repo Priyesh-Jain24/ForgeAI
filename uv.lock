@@ -292,6 +292,7 @@ name = "forgeai"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "certifi" },
     { name = "fastapi" },
     { name = "portalocker" },
     { name = "pydantic" },
@@ -316,6 +317,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2024.2.2" },
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "litellm", marker = "extra == 'live'", specifier = ">=1.80,<2" },
     { name = "portalocker", specifier = ">=4.4.2,<5" },

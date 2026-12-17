@@ -67,7 +67,13 @@ Only verified issue repairs can be prepared. The server checks the original
 snapshot, patch hash and Git tree contents. Publication rechecks repository
 identity and base, checks branch rules and conflicting refs, then uses
 a Git lease requiring the target ref to be absent. No existing ref can be
-updated. A missing rules response blocks publication. The hosting service
+updated. A missing rules response blocks publication. For a private test
+repository only, an operator may explicitly set
+`FORGEAI_GITHUB_FREE_PRIVATE_REPO` to one exact allowlisted owner/repo
+after approval. This handles only GitHub's specific plan-upgrade response.
+It requires a private repository, unprotected default branch and absent
+destination. Permission errors and ambiguous responses still block.
+Leave this unset by default. The hosting service
 must enforce its branch protections. A changed base, rejected push or
 lost response can leave an incomplete operation. Branch and PR creation
 are separate network operations. The publication log records approval,

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "ForgeAI software engineering agent foundation"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "certifi>=2024.2.2",
     "fastapi>=0.115,<1",
     "portalocker>=4.4.2,<5",
     "pydantic>=2.10,<3",

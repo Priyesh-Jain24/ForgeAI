@@ -32,6 +32,7 @@ const env = {
 delete env.FORGEAI_GITHUB_TOKEN;
 delete env.FORGEAI_GITHUB_REPOS;
 delete env.FORGEAI_GITHUB_GRADERS;
+delete env.FORGEAI_COMPOSE;
 delete env.FORGEAI_API_TOKEN;
 delete env.FORGEAI_REVIEW_TOKEN;
 async function start(cmd, args, config, probe, cwd = process.cwd()) {
@@ -382,6 +383,16 @@ try {
     );
     await page.reload();
     await page.getByLabel("Agent activity").getByText("7 decisions").waitFor();
+    await page.route("**/api/forge/runs/" + run + "/diffs", (route) =>
+      route.fulfill({
+        json: [{ revision: 1, hash: "a".repeat(64), patch: "+archived edit" }],
+      }),
+    );
+    await button("View run details").click();
+    await button("View historical diffs").click();
+    await page.getByText(/Revision 1 ·/).click();
+    await page.getByText("+archived edit").waitFor();
+    await page.keyboard.press("Escape");
     await button("New task").click();
     await dialog.getByLabel("Task type").selectOption("fix-shipping");
     await dialog.getByLabel("Coding strategy").selectOption("team");

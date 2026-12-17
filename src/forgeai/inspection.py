@@ -58,6 +58,30 @@ SECRET = re.compile(
 )
 
 
+SENSITIVE = re.compile(
+    r"(?i)bearer\s+|gsk_[\w-]+|gh[pousr]_\w+|github_pat_|AKIA[A-Z0-9]{16}|"
+    r"(?:password|token|secret|authorization|credential)\s*[:=]|://[^/\s]+:[^/\s]+@"
+)
+
+
+def sensitive(text: str) -> bool:
+    return bool(
+        SECRET.search(text)
+        or SENSITIVE.search(text)
+        or any(
+            os.getenv(k) and os.environ[k] in text
+            for k in (
+                "FORGEAI_API_TOKEN",
+                "FORGEAI_REVIEW_TOKEN",
+                "FORGEAI_GITHUB_TOKEN",
+                "GROQ_API_KEY",
+                "OPENAI_API_KEY",
+                "ANTHROPIC_API_KEY",
+            )
+        )
+    )
+
+
 def sources(root: Path, *, indexing: bool = False) -> dict[str, str]:
     """Only host-selected entries can enter the model's in-memory view."""
     files: dict[str, str] = {}
@@ -113,7 +137,7 @@ def sources(root: Path, *, indexing: bool = False) -> dict[str, str]:
                         content = data.decode("utf-8")
                     except UnicodeDecodeError:
                         continue
-                    if not SECRET.search(content):
+                    if not sensitive(content):
                         files[path.relative_to(root).as_posix()] = content
     return files
 

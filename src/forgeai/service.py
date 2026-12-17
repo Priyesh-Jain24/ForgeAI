@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from . import coding
 from .demo import shipping_grade, shipping_script
 from .index import Index
-from .inspection import DECISION, SECRET, inspect_tree, sources
+from .inspection import DECISION, inspect_tree, sensitive, sources
 from .journal import Journal, digest
 from .live import DEFAULT_MODEL, Live, Usage
 from .providers import scripted
@@ -25,14 +25,6 @@ from .team import Team
 
 Model = Literal["ollama_chat/qwen3:4b", "ollama_chat/qwen2.5:3b"]
 ALIAS = r"^[a-z][a-z0-9_-]{0,47}$"
-SENSITIVE = re.compile(
-    r"(?i)bearer\s+|gsk_[\w-]+|gh[pousr]_\w+|github_pat_|AKIA[A-Z0-9]{16}|"
-    r"(?:password|token|secret|authorization|credential)\s*[:=]|://[^/\s]+:[^/\s]+@"
-)
-
-
-def sensitive(text: str) -> bool:
-    return bool(SECRET.search(text) or SENSITIVE.search(text))
 
 
 class Strict(BaseModel):
@@ -132,6 +124,7 @@ class Service:
         self.journal = Journal(db)
         self.lock = threading.RLock()
         self.active: dict[str, Job] = {}
+        self.waiting: dict[str, tuple[Job, Task, Review | None]] = {}
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="forgeai")
         with closing(sqlite3.connect(db)) as conn, conn:
             conn.execute(
@@ -164,6 +157,7 @@ class Service:
 
     def close(self) -> None:
         with self.lock:
+            self.waiting.clear()
             for job in self.active.values():
                 job.stop.set()
         self.pool.shutdown(wait=True, cancel_futures=True)
@@ -218,6 +212,22 @@ class Service:
             for r in self.journal.history(rid, after=after)
         ]
 
+    def diffs(self, rid: str) -> list[dict[str, Any]]:
+        hashes = {
+            e["metadata"]["revision"]: e["metadata"]["patch_hash"]
+            for e in self.history(rid)
+            if e["event"] == "tool_finished" and "patch_hash" in e["metadata"]
+        }
+        rows = self.journal.diffs(rid)
+        for row in rows:
+            if (
+                sensitive(row["patch"])
+                or digest(row["patch"]) != row["hash"]
+                or hashes.get(row["revision"]) != row["hash"]
+            ):
+                raise Conflict
+        return rows
+
     def _enqueue(self, job: Job, decision: Review | None = None) -> dict[str, Any]:
         if len(self.active) >= 8:
             raise Busy
@@ -236,7 +246,10 @@ class Service:
         if not decision:
             job.save("queued", kind=task.kind, repository=task.repository, model=task.model)
         self.active[job.id] = job
-        self.pool.submit(self._execute, job, task, decision)
+        if len(self.active) == 1:
+            self.pool.submit(self._execute, job, task, decision)
+        else:
+            self.waiting[job.id] = (job, task, decision)
         return self.status(job.id)
 
     def submit(self, task: Task, origin: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -270,6 +283,8 @@ class Service:
             stored.save("cancelled", "cancelled")
             if job := self.active.get(rid):
                 job.stop.set()
+                if self.waiting.pop(rid, None):
+                    self.active.pop(rid, None)
             return self.status(rid)
 
     def _pending(self, rid: str) -> Job:
@@ -343,6 +358,9 @@ class Service:
         finally:
             with self.lock:
                 self.active.pop(job.id, None)
+                if self.waiting:
+                    next_job = self.waiting.pop(next(iter(self.waiting)))
+                    self.pool.submit(self._execute, *next_job)
 
     def _inspect(self, job: Job, task: Task, root: Path) -> None:
         files = sources(root, indexing=True)

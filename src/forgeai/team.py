@@ -91,7 +91,11 @@ class Team(Live):
             self.paths = list(dict.fromkeys(candidates + self.paths))
         if not self.paths:
             raise ValueError("No editable source")
-        current = [e for e in events if e.get("revision") == revision]
+        current = [
+            e
+            for e in events
+            if e.get("revision") == revision and "action" in e and "result" in e
+        ]
         self.source = next(
             (
                 e["arguments"]["path"]

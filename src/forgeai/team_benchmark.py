@@ -74,7 +74,9 @@ HOLDOUT: list[Case] = [
 ]
 
 
-def trial(root: Path, task: str, grade: Evaluation, team: bool) -> dict[str, Any]:
+def trial(
+    root: Path, task: str, grade: Evaluation, team: bool, helper: Evaluation | None = None
+) -> dict[str, Any]:
     provider = (
         Team(DEFAULT_MODEL, task)
         if team
@@ -92,17 +94,42 @@ def trial(root: Path, task: str, grade: Evaluation, team: bool) -> dict[str, Any
 
     sampler = Thread(target=sample, daemon=True)
     sampler.start()
+    from .sandbox import execute
+    from .workspace import Workspace, protected
+
+    journal = Journal(root.parent / "trial.db")
     started = time.monotonic()
     try:
         report = run(
             root,
             provider,
             grade,
-            journal=Journal(root.parent / "trial.db"),
+            journal=journal,
             steps=20,
             seconds=150,
             container_seconds=25,
         )
+        extra = {}
+        if helper and report.outcome == "verified":
+            overlay = journal.verified(journal.id)["overlay"]
+            extra["changed_files"] = sorted(overlay)
+            files = Workspace(root).base | overlay
+            ok = False
+            try:
+                result = execute(
+                    {p: s for p, s in files.items() if not protected(p)},
+                    25,
+                    helper.inputs,
+                    deadline=started + 150,
+                )
+                ok = result.code == 0 and json.dumps(json.loads(result.stdout)) == json.dumps(
+                    helper.expected
+                )
+            except (ValueError, TimeoutError, RuntimeError, RecursionError):
+                pass
+            if not ok:
+                report.outcome = "failed"
+                report.reason = "Independent helper checks failed"
     finally:
         stop.set()
         sampler.join()
@@ -111,6 +138,7 @@ def trial(root: Path, task: str, grade: Evaluation, team: bool) -> dict[str, Any
         (m for m in local("ps")["models"] if m["name"] == "qwen3:4b"), {}
     )
     return dict(
+        **extra,
         strategy="team" if team else "single",
         seconds=round(seconds, 2),
         outcome=report.outcome,

@@ -181,3 +181,9 @@ test("GitHub gateway separates read and publication roles", () => {
   for (const action of ["push", "merge", "review/extra", "../review"])
     assert.equal(scope("POST", "github/" + action), null);
 });
+
+test("historical diffs require a reviewer and exact run path", () => {
+  assert.equal(scope("GET", "runs/" + id + "/diffs"), "reviewer");
+  assert.equal(scope("POST", "runs/" + id + "/diffs"), null);
+  assert.equal(scope("GET", "runs/../diffs"), null);
+});

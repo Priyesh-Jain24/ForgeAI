@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from .inspection import PRIVATE, SECRET, Action, sources
+from .inspection import PRIVATE, Action, sensitive, sources
 
 
 class Create(Action):
@@ -78,12 +78,7 @@ class Workspace:
             if current.count(change.old) != 1 or change.old == change.new:
                 raise ValueError("Expected one distinct matching span")
             text = current.replace(change.old, change.new, 1)
-        if (
-            not text.strip()
-            or "\0" in text
-            or len(text.encode()) > 16384
-            or SECRET.search(text)
-        ):
+        if not text.strip() or "\0" in text or len(text.encode()) > 16384 or sensitive(text):
             raise ValueError("Invalid content")
         self.files[path] = text
 
